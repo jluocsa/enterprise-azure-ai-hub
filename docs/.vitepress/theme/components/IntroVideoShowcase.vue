@@ -6,6 +6,34 @@ const videoRef = ref<HTMLVideoElement | null>(null)
 const sectionRef = ref<HTMLElement | null>(null)
 const isPlaying = ref(false)
 const hasStarted = ref(false)
+const trackedEvents = new Set<string>()
+
+type GoatCounterWindow = Window & {
+  goatcounter?: {
+    count?: (vars?: { path?: string; title?: string; event?: boolean }) => void
+  }
+}
+
+function trackVideoEvent(eventPath: string, title: string) {
+  if (typeof window === 'undefined') return
+  const storageKey = `eah_gc_${eventPath}`
+  if (trackedEvents.has(storageKey)) return
+  try {
+    if (window.sessionStorage.getItem(storageKey)) {
+      trackedEvents.add(storageKey)
+      return
+    }
+  } catch {}
+
+  const gc = (window as GoatCounterWindow).goatcounter
+  if (typeof gc?.count !== 'function') return
+
+  gc.count({ path: eventPath, title, event: true })
+  trackedEvents.add(storageKey)
+  try {
+    window.sessionStorage.setItem(storageKey, '1')
+  } catch {}
+}
 
 function ensureAudible(el: HTMLVideoElement) {
   el.muted = false
@@ -14,9 +42,25 @@ function ensureAudible(el: HTMLVideoElement) {
 
 function onTimeUpdate() {
   const el = videoRef.value
-  if (el && el.currentTime > 0.05) {
+  if (!el) return
+  if (el.currentTime > 0.05) {
     hasStarted.value = true
   }
+  if (el.currentTime >= 3) {
+    trackVideoEvent('hub-video-play-intro', 'Hub Walkthrough Film Played (>=3s)')
+  }
+  if (el.duration > 0 && el.currentTime / el.duration >= 0.8) {
+    trackVideoEvent('hub-video-complete-intro', 'Hub Walkthrough Film Completed (>=80%)')
+  }
+}
+
+function onVideoEnded() {
+  isPlaying.value = false
+  trackVideoEvent('hub-video-complete-intro', 'Hub Walkthrough Film Completed (>=80%)')
+}
+
+function onDownloadClick() {
+  trackVideoEvent('hub-video-download-mp4', 'Hub Walkthrough Film MP4 Downloaded')
 }
 
 function playWithSound() {
@@ -72,6 +116,7 @@ defineExpose({ playFromStart })
               class="ms-btn ms-btn-secondary ivs-dl-btn"
               :href="withBase('/video/enterprise-azure-ai-hub-csa-forum-intro.mp4')"
               download="enterprise-azure-ai-hub-csa-forum-intro.mp4"
+              @click="onDownloadClick"
             >
               <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
                 <path
@@ -95,7 +140,7 @@ defineExpose({ playFromStart })
             @timeupdate="onTimeUpdate"
             @play="isPlaying = true; hasStarted = true"
             @pause="isPlaying = false"
-            @ended="isPlaying = false"
+            @ended="onVideoEnded"
           >
             <source
               :src="withBase('/video/enterprise-azure-ai-hub-csa-forum-intro.mp4')"
