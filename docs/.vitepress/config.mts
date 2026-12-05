@@ -26,9 +26,10 @@ export default defineConfig({
   },
 
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
-    ['link', { rel: 'icon', href: `${base}favicon.ico` }],
-    ['meta', { name: 'theme-color', content: '#0067b8' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg?v=3` }],
+    ['link', { rel: 'icon', sizes: '48x48 32x32 16x16', href: `${base}favicon.ico?v=3` }],
+    ['link', { rel: 'apple-touch-icon', sizes: '180x180', href: `${base}apple-touch-icon.png?v=3` }],
+    ['meta', { name: 'theme-color', content: '#471807' }],
     ['meta', { property: 'og:site_name', content: 'Enterprise Azure AI Solution Industrialization Hub' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:locale', content: 'en_US' }],

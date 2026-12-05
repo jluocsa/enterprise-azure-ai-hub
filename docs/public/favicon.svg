@@ -1,21 +1,67 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Enterprise Azure AI Solution Industrialization Hub">
   <defs>
-    <linearGradient id="hub-top" x1="12" y1="8" x2="52" y2="28" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="100%" stop-color="#0078D4"/>
+    <!-- Deep Burnt-Amber & Crimson-Obsidian Jewel Base -->
+    <linearGradient id="hub-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#240d04"/>
+      <stop offset="52%" stop-color="#471807"/>
+      <stop offset="100%" stop-color="#4d1122"/>
     </linearGradient>
-    <linearGradient id="hub-left" x1="10" y1="22" x2="32" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0078D4"/>
-      <stop offset="100%" stop-color="#004E8C"/>
+
+    <!-- Warm Tangerine & Coral Studio Glow -->
+    <radialGradient id="hub-aura-tl" cx="26%" cy="22%" r="72%">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.46"/>
+      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#240d04" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hub-aura-br" cx="80%" cy="82%" r="64%">
+      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#240d04" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Luminous Peach-Orange-to-Coral Jewel Rim -->
+    <linearGradient id="hub-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fed7aa" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#fb923c" stop-opacity="0.90"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.96"/>
     </linearGradient>
-    <linearGradient id="hub-right" x1="32" y1="22" x2="54" y2="56" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#14B8A6"/>
-      <stop offset="100%" stop-color="#0F766E"/>
+
+    <!-- Hub Core & Satellite Node Gradients -->
+    <linearGradient id="hub-core" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="45%" stop-color="#ffedd5"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+    <linearGradient id="hub-node-top" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffedd5"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="hub-node-bot" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="56" height="56" rx="14" fill="#0B1628"/>
-  <path d="M32 11L51 21.8L32 32.6L13 21.8L32 11Z" fill="url(#hub-top)"/>
-  <path d="M13 21.8L32 32.6V53L13 42.2V21.8Z" fill="url(#hub-left)"/>
-  <path d="M51 21.8L32 32.6V53L51 42.2V21.8Z" fill="url(#hub-right)"/>
-  <circle cx="32" cy="32.6" r="4.2" fill="#FFFFFF"/>
+
+  <!-- Edge-to-Edge Warm Amber-Coral Jewel Squircle -->
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-bg)"/>
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-tl)"/>
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-br)"/>
+  <rect x="1" y="1" width="62" height="62" rx="13.5" fill="none" stroke="url(#hub-rim)" stroke-width="2"/>
+
+  <!-- Subtle Outer Orbital Ring -->
+  <circle cx="32" cy="32" r="21" fill="none" stroke="#fdba74" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <!-- Bold Hub-and-Spoke Connectors -->
+  <line x1="16" y1="16" x2="48" y2="48" stroke="#fdba74" stroke-width="3.6" stroke-linecap="round"/>
+  <line x1="48" y1="16" x2="16" y2="48" stroke="#fb923c" stroke-width="3.6" stroke-linecap="round"/>
+
+  <!-- 4 Corner Satellite Track Nodes -->
+  <circle cx="15.5" cy="15.5" r="5.8" fill="url(#hub-node-top)" stroke="#fff7ed" stroke-opacity="0.7" stroke-width="1.1"/>
+  <circle cx="48.5" cy="15.5" r="5.8" fill="url(#hub-node-top)" stroke="#fff7ed" stroke-opacity="0.7" stroke-width="1.1"/>
+  <circle cx="15.5" cy="48.5" r="5.8" fill="url(#hub-node-bot)" stroke="#fff7ed" stroke-opacity="0.65" stroke-width="1.1"/>
+  <circle cx="48.5" cy="48.5" r="5.8" fill="url(#hub-node-bot)" stroke="#fff7ed" stroke-opacity="0.65" stroke-width="1.1"/>
+
+  <!-- Bold Central Industrialization Hub Core -->
+  <circle cx="32" cy="32" r="11.8" fill="#351105"/>
+  <circle cx="32" cy="32" r="9.2" fill="url(#hub-core)"/>
+  <circle cx="32" cy="32" r="3.6" fill="#ea580c"/>
 </svg>
