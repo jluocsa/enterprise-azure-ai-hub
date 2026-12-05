@@ -330,3 +330,48 @@ test('read/write inputs validate only in the applicable regime and presets recov
     assert.match(calculator.text(), /50% Hit.*R\/W Capped/)
   } finally { calculator.close() }
 })
+
+test('shareable URL query params hydrate calculator state and copy a deep-linked scenario URL', async () => {
+  const oldWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  const replaced = []
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      location: {
+        origin: 'https://jluocsa.github.io',
+        pathname: '/enterprise-azure-ai-hub/studio/',
+        search: '?model=gpt-6-sol&rpm=80&in=12000&out=600&hit=75&rw=12&surge=3&months=2',
+        hash: '#ptu',
+      },
+      history: {
+        replaceState(_state, _title, url) { replaced.push(url) },
+      },
+    },
+  })
+  const calculator = mountCalculator()
+  try {
+    await nextTick()
+    assert.equal(calculator.field('Steady Peak RPM').value, 80)
+    assert.equal(calculator.field('Avg Input Tokens').value, 12000)
+    assert.equal(calculator.field('Avg Output Tokens').value, 600)
+    assert.equal(calculator.field('Cached Input Share').value, 75)
+    assert.equal(calculator.field('Steady-State Read/Write Ratio').value, 12)
+    await calculator.copyButton().props.onClick()
+    assert.match(calculator.copied.at(-1), /gpt-6-sol/)
+    assert.match(calculator.copied.at(-1), /80 Peak RPM · 12,000 Input Tok · 600 Output Tok/)
+    const shareBtn = calculator.all().find(el => el.props.class?.includes('ptu-share-btn'))
+    assert.ok(shareBtn && !shareBtn.props.disabled)
+    await shareBtn.props.onClick()
+    assert.equal(
+      calculator.copied.at(-1),
+      'https://jluocsa.github.io/enterprise-azure-ai-hub/studio/?model=gpt-6-sol&rpm=80&in=12000&out=600&hit=75&rw=12&surge=3&months=2#ptu',
+    )
+    assert.equal(replaced.at(-1), calculator.copied.at(-1))
+    await calculator.set('Steady Peak RPM', 0)
+    assert.equal(shareBtn.props.disabled, true)
+  } finally {
+    calculator.close()
+    if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow)
+    else delete globalThis.window
+  }
+})

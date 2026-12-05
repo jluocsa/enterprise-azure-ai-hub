@@ -1047,3 +1047,74 @@
   font-weight: 600;
   color: #7dd3fc;
 }
+
+/* ==========================================================================
+   GitHub Star CTA & Companion Repository Positioning Banner
+   ========================================================================== */
+
+.ms-btn-star {
+  background: rgba(217, 119, 6, 0.09);
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  color: #9a3412 !important;
+}
+
+.ms-btn-star:hover {
+  background: rgba(217, 119, 6, 0.18);
+  border-color: #d97706;
+  transform: translateY(-1px);
+}
+
+.dark .ms-btn-star {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fcd34d !important;
+}
+
+.dark .ms-btn-star:hover {
+  background: rgba(251, 191, 36, 0.2);
+  border-color: #fbbf24;
+}
+
+.ms-companion-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--ms-border-subtle);
+  border-left: 3px solid #0078d4;
+  background: var(--ms-surface-card);
+  font-size: 0.81rem;
+  line-height: 1.48;
+  color: var(--vp-c-text-2);
+}
+
+.ms-companion-bar strong {
+  color: var(--vp-c-text-1);
+}
+
+.ms-companion-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+  white-space: nowrap;
+}
+
+.ms-companion-link {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--vp-c-brand-1) !important;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+
+.ms-companion-link:hover {
+  text-decoration: underline !important;
+}
+
