@@ -1,10 +1,10 @@
 <div align="center">
 
 <a href="https://jluocsa.github.io/enterprise-azure-ai-hub/">
-  <img src="./docs/public/og-card.png" alt="Enterprise Azure AI — Solution Industrialization Hub" width="100%" />
+  <img src="./docs/public/og-card.png" alt="Enterprise AI Frontier Studio — Flagship Foundry Hub" width="100%" />
 </a>
 
-# Enterprise Azure AI — Solution Industrialization Hub
+# Enterprise AI Frontier Studio — Flagship Foundry Hub
 
 [![Live Hub](https://img.shields.io/badge/Live_Hub-jluocsa.github.io-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)](https://jluocsa.github.io/enterprise-azure-ai-hub/)
 [![Playbooks](https://img.shields.io/badge/Playbooks-5_Live_(39_Chapters)-0F766E?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/)
@@ -23,7 +23,7 @@
 >
 > **Follow updates without commit noise:** Click **Star** to bookmark and **Watch &rarr; Custom &rarr; Releases** at the top right of GitHub to get notified only when new playbooks, model-wave verifications, Decision Studio tools, or MIT release gates ship.
 >
-> **Which hub should you use?** This repository (**`enterprise-azure-ai-hub` v2.0**) is the **Flagship Full-Stack Workbench** (5 live playbooks across 39 chapters, 6-tool Decision Studio, 7 MIT kits &amp; 64 release gates). If you only need a lightweight single-track **Prompt Caching &amp; PTU Cutover Guide + ADR Pilot**, see our focused companion repo: [**`jluocsa/azure-ai-playbooks`**](https://github.com/jluocsa/azure-ai-playbooks) ([Live Site](https://jluocsa.github.io/azure-ai-playbooks/)).
+> **Which hub should you use?** This repository (**`enterprise-azure-ai-hub` v2.0** — **Enterprise AI Frontier Studio — Flagship Foundry Hub**) is the **Flagship Full-Stack Workbench** (5 live playbooks across 39 chapters, 6-tool Decision Studio, 7 MIT kits &amp; 64 release gates). If you only need a lightweight single-track **Prompt Caching &amp; PTU Cutover Guide + ADR Pilot**, see our focused companion repo: [**`jluocsa/azure-ai-playbooks`**](https://github.com/jluocsa/azure-ai-playbooks) ([Live Site](https://jluocsa.github.io/azure-ai-playbooks/)).
 
 A governed, multi-author architecture hub and interactive engineering workbench that converts **Customer-Zero** Microsoft Foundry and Azure AI production engagements into **5 full-stack reference playbooks (PTU/Caching, APIM AI Gateway, Multi-Region BCP, Sandboxed Agentic RAG & Fabric/Purview/Cosmos AI Data Strategy), a 6-tool interactive Decision Studio, 3-week delivery scopes, and 7 executable MIT release gates**.
 
