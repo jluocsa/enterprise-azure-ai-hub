@@ -7,6 +7,7 @@ Last verified: 2026-11-18 21:21 PST
 Usage:
     python pcr_lint.py ./src
     python pcr_lint.py ./src --json
+    python pcr_lint.py ./src --sarif
 
 License: MIT
 """
@@ -20,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.parse
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -38,6 +40,46 @@ DYNAMIC_KEY_RE = re.compile(
 )
 GPT56_OR_6_RE = re.compile(r"gpt-(5\.6|6(\.1)?)", re.IGNORECASE)
 PTU_56_RE = re.compile(r"gpt-5[.-]6.*ptu|ptu.*gpt-5[.-]6", re.IGNORECASE)
+
+SITE_BASE = "https://jluocsa.github.io/enterprise-azure-ai-hub"
+ANTI_PATTERNS_URI = f"{SITE_BASE}/playbooks/prompt-caching/design/08-anti-patterns"
+RULE_METADATA = {
+    "PCR000": (
+        "Scan integrity failure",
+        "A target could not be scanned completely; the result is not a clean certification.",
+        f"{SITE_BASE}/papers/engineering-kits#pcr-linter",
+    ),
+    "PCR001": (
+        "Prompt cache key",
+        "Set a stable, non-empty prompt_cache_key without per-user or per-request cardinality.",
+        ANTI_PATTERNS_URI,
+    ),
+    "PCR002": (
+        "Volatile prefix content",
+        "Keep timestamps, UUIDs, and request-specific values out of early system/developer prompt content.",
+        ANTI_PATTERNS_URI,
+    ),
+    "PCR003": (
+        "Unstable JSON serialization",
+        "Sort JSON object keys for schemas, cards, tools, and context serialized into the prompt prefix.",
+        ANTI_PATTERNS_URI,
+    ),
+    "PCR004": (
+        "Early RAG content",
+        "Place retrieved chunks after stable instructions so reusable prompt prefixes remain unchanged.",
+        ANTI_PATTERNS_URI,
+    ),
+    "PCR005": (
+        "Unsupported cache controls",
+        "Avoid unsupported explicit breakpoints or deprecated retention settings for the selected model and deployment.",
+        ANTI_PATTERNS_URI,
+    ),
+    "PCR006": (
+        "Missing cached-token telemetry",
+        "Read and report cached input tokens alongside prompt/input token usage.",
+        ANTI_PATTERNS_URI,
+    ),
+}
 
 
 @dataclass
@@ -258,6 +300,54 @@ def scan_path(target: Path) -> list[Finding]:
     return unique
 
 
+def findings_to_sarif(findings: list[Finding]) -> dict:
+    """Convert findings to SARIF v2.1.0 using only the Python standard library."""
+    rules = []
+    for rule_id, (name, description, help_uri) in RULE_METADATA.items():
+        rules.append({
+            "id": rule_id,
+            "name": name,
+            "shortDescription": {"text": name},
+            "fullDescription": {"text": description},
+            "helpUri": help_uri,
+            "defaultConfiguration": {"level": "error"},
+        })
+
+    results = []
+    for finding in findings:
+        file_path = Path(finding.file)
+        if file_path.is_absolute():
+            try:
+                file_path = file_path.resolve().relative_to(Path.cwd().resolve())
+            except ValueError:
+                file_path = Path(os.path.relpath(file_path, Path.cwd()))
+        uri = urllib.parse.quote(file_path.as_posix(), safe="/")
+        results.append({
+            "ruleId": finding.rule,
+            "level": "error",
+            "message": {"text": finding.message},
+            "locations": [{
+                "physicalLocation": {
+                    "artifactLocation": {"uri": uri, "uriBaseId": "%SRCROOT%"},
+                    "region": {"startLine": max(1, finding.line)},
+                }
+            }],
+        })
+
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {"driver": {
+                "name": "pcr_lint",
+                "informationUri": f"{SITE_BASE}/papers/engineering-kits#pcr-linter",
+                "rules": rules,
+            }},
+            "results": results,
+        }],
+    }
+
+
 def run_self_test() -> int:
     clean_sample = (
         'import json\n'
@@ -367,6 +457,28 @@ def run_self_test() -> int:
                            for f in findings), findings
             else:
                 assert result.stdout.count("[PCR003]") == len(unsorted_lines), result.stdout
+        sarif_result = subprocess.run(
+            [sys.executable, str(SELF_PATH), str(serialization), "--sarif"],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        assert sarif_result.returncode == 1 and not sarif_result.stderr, sarif_result
+        sarif = json.loads(sarif_result.stdout)
+        assert sarif["version"] == "2.1.0", sarif
+        assert sarif["$schema"].endswith("sarif-2.1.0.json"), sarif
+        driver = sarif["runs"][0]["tool"]["driver"]
+        assert driver["name"] == "pcr_lint", driver
+        assert [rule["id"] for rule in driver["rules"]] == list(RULE_METADATA), driver
+        assert all(rule["helpUri"].startswith("https://") for rule in driver["rules"]), driver
+        results = sarif["runs"][0]["results"]
+        assert len(results) == len(unsorted_lines), results
+        assert all(result["ruleId"] == "PCR003" for result in results), results
+        assert all(result["message"]["text"] for result in results), results
+        assert all(result["locations"][0]["physicalLocation"]["region"]["startLine"] >= 1
+                   for result in results), results
+        assert results[0]["locations"][0]["physicalLocation"]["artifactLocation"]["uri"].endswith(
+            "serialization.py"
+        ), results[0]
+
         serialization.write_text(
             "json.dumps(obj=tool_schema, sort_keys=True)\n"
             "json.dumps(obj=context_card, sort_keys=True)\n", encoding="utf-8",
@@ -513,7 +625,9 @@ def run_self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="PCR001-PCR006 static prompt-caching readiness linter; PCR000 scan failures.")
     parser.add_argument("paths", nargs="*", help="Files or directories to scan")
-    parser.add_argument("--json", action="store_true", help="Emit findings as JSON")
+    output_group = parser.add_mutually_exclusive_group()
+    output_group.add_argument("--json", action="store_true", help="Emit findings as JSON")
+    output_group.add_argument("--sarif", action="store_true", help="Emit findings as SARIF v2.1.0 for GitHub Code Scanning")
     parser.add_argument("--self-test", action="store_true", help="Run built-in scan integrity and PCR001-PCR006 self-tests")
     args = parser.parse_args()
 
@@ -529,6 +643,8 @@ def main() -> int:
 
     if args.json:
         print(json.dumps([asdict(f) for f in findings], indent=2))
+    elif args.sarif:
+        print(json.dumps(findings_to_sarif(findings), indent=2))
     elif findings:
         for f in findings:
             print(f"{f.file}:{f.line}: [{f.rule}] {f.message}")
