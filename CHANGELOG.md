@@ -4,6 +4,14 @@ All notable playbook releases, model-wave verifications, Decision Studio tools, 
 
 > **Follow updates without commit noise:** Click **Watch → Custom → Releases** at the top of this repository to be notified only when a new version ships.
 
+## [2.0.1] - 2026-12-04
+
+### Fixed
+
+- **GitHub Marketplace readiness (`action.yml`):** Shortened `description` to 121 characters (within GitHub Marketplace's 125-character validation limit) for seamless Action publishing.
+- **GitHub README rendering (`README.md`):** Added clickable OpenGraph hero banner (`og-card.png`), replaced raw `<video>` tag (stripped by GitHub Markdown) with a clickable studio film card (`readme-video-card.png`), and removed the cold-start `0`-star badge.
+- **Search indexing (`docs/public/robots.txt`):** Added `robots.txt` pointing crawlers to `https://jluocsa.github.io/enterprise-azure-ai-hub/sitemap.xml`.
+
 ## [2.0.0] - 2026-12-04
 
 ### Added

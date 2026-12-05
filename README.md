@@ -1,3 +1,9 @@
+<div align="center">
+
+<a href="https://jluocsa.github.io/enterprise-azure-ai-hub/">
+  <img src="./docs/public/og-card.png" alt="Enterprise Azure AI — Solution Industrialization Hub" width="100%" />
+</a>
+
 # Enterprise Azure AI — Solution Industrialization Hub
 
 [![Live Hub](https://img.shields.io/badge/Live_Hub-jluocsa.github.io-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)](https://jluocsa.github.io/enterprise-azure-ai-hub/)
@@ -7,10 +13,11 @@
 [![PRs Welcome](https://img.shields.io/badge/Co--Authors-PRs_Welcome-10B981?style=for-the-badge)](./CONTRIBUTING.md)
 
 [![GitHub Release](https://img.shields.io/github/v/release/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=0078D4)](https://github.com/jluocsa/enterprise-azure-ai-hub/releases)
-[![GitHub Stars](https://img.shields.io/github/stars/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=D97706)](https://github.com/jluocsa/enterprise-azure-ai-hub/stargazers)
 [![GitHub Discussions](https://img.shields.io/github/discussions/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=0F766E)](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions)
 [![Last Commit](https://img.shields.io/github/last-commit/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=7C3AED)](https://github.com/jluocsa/enterprise-azure-ai-hub/commits/main)
 [![License: MIT & CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-1D4ED8?style=flat-square)](./LICENSE)
+
+</div>
 
 > **Quick Start:** [**Explore Live Hub**](https://jluocsa.github.io/enterprise-azure-ai-hub/) &middot; [**5 Playbooks Catalog**](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/) &middot; [**6-Tool Decision Studio**](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/) &middot; [**7 MIT Kits**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits) &middot; [**64 PR Checklists**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/migration-readiness-checklist) &middot; [**Discussions & Q&A**](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions) &middot; [**Releases**](./CHANGELOG.md)
 >
@@ -24,13 +31,9 @@ Built with [VitePress](https://vitepress.dev/), styled with an executive Fluent 
 
 ## CSA Forum Full-Stack Walkthrough Film (5:45 · 1080p HD with Studio Voiceover)
 
-<video controls playsinline preload="metadata" poster="./docs/public/video/enterprise-azure-ai-hub-csa-forum-intro-poster.png" width="100%">
-  <source src="./docs/public/video/enterprise-azure-ai-hub-csa-forum-intro.mp4" type='video/mp4; codecs="avc1.64002a, mp4a.40.2"' />
-  <source src="./docs/public/video/enterprise-azure-ai-hub-csa-forum-intro.webm" type='video/webm; codecs="vp9, opus"' />
-  <a href="https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video" title="Watch the 5:45 CSA Forum Full-Stack Studio Film with Voiceover & Synchronized Captions">
-    <img src="./docs/public/video/readme-video-card.png" alt="Watch the 5:45 CSA Forum Full-Stack Studio Film (1080p HD with Voiceover, Score & Synchronized Captions)" width="100%" />
-  </a>
-</video>
+<a href="https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video" title="Watch the 5:45 CSA Forum Full-Stack Studio Film with Voiceover & Synchronized Captions">
+  <img src="./docs/public/video/readme-video-card.png" alt="Watch the 5:45 CSA Forum Full-Stack Studio Film (1080p HD with Voiceover, Score & Synchronized Captions)" width="100%" />
+</a>
 
 > **▶ Watch Online with Sound:** [**Open Interactive Hub Cinema Player (Voiceover + Captions)**](https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video) &middot; [**Stream / Download 1080p MP4 (PowerPoint & Teams)**](https://jluocsa.github.io/enterprise-azure-ai-hub/video/enterprise-azure-ai-hub-csa-forum-intro.mp4) &middot; [**Stream 1080p WebM (VS Code & Browsers)**](https://jluocsa.github.io/enterprise-azure-ai-hub/video/enterprise-azure-ai-hub-csa-forum-intro.webm)
 

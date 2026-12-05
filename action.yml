@@ -1,5 +1,5 @@
 name: 'Enterprise Azure AI Release Gates (PCR, Agent, BCP, Data)'
-description: 'Zero-dependency MIT CI release gates for Microsoft Foundry & Azure AI: prompt caching (PCR), agent traces (ARG), BCP parity, and Fabric/Purview/Cosmos data readiness (DRG).'
+description: 'Zero-dependency MIT CI gates for Microsoft Foundry & Azure AI: prompt caching, agent traces, BCP parity & data readiness.'
 author: 'Enterprise Azure AI Solution Industrialization Hub Contributors'
 branding:
   icon: 'shield'
