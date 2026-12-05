@@ -1,15 +1,6 @@
-# Licensing
+MIT License
 
-This repository uses dual licensing so both architecture documentation and executable engineering kits can be reused with clear attribution:
-
-- **Documentation, Architecture Diagrams & White Papers (`docs/**/*.md`):** Licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
-- **Code Snippets, KQL Queries, APIM Policies, Linter Rules & Build Scripts (`scripts/**`, `docs/.vitepress/**`, `docs/public/kits/**`):** Licensed under the MIT License below.
-
----
-
-## MIT License (Code, Queries, Policies & Tooling)
-
-Copyright (c) 2026 Contributors
+Copyright (c) 2026 Enterprise Azure AI Solution Industrialization Hub Contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

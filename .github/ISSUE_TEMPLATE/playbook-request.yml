@@ -1,0 +1,44 @@
+name: Request a Playbook Enhancement, Studio Tool, or Model-Wave Update
+description: Suggest a new chapter, regulated workload profile, Decision Studio calculator feature, lint rule, or model-wave update.
+title: "[Request]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please strip all customer names, stakeholder names, internal emails, and tenant/subscription GUIDs before submitting.
+  - type: dropdown
+    id: track
+    attributes:
+      label: Target Track or Tool
+      options:
+        - "Playbook 01 · Prompt Caching & PTU Economics"
+        - "Playbook 02 · Multi-Backend Foundry APIM AI Gateway"
+        - "Playbook 03 · Multi-Region Foundry BCP & Failover"
+        - "Playbook 04 · Agentic Harness, Foundry IQ RAG & Evals"
+        - "Playbook 05 · AI Data Strategy, Fabric–Foundry & Governance"
+        - "6-Tool Interactive Decision Studio (/studio/)"
+        - "MIT Engineering Kits (pcr_lint / agent_release / bcp_snapshot / data_readiness / APIM XML / KQL / Action)"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Production Bottleneck or Gap
+      description: Describe the real-world architecture, cost, latency, resiliency, or data-governance bottleneck this should solve.
+      placeholder: "e.g., Enforcing <=5m Entra ACL revocation across Cosmos DB DiskANN + AI Search during regional failover..."
+    validations:
+      required: true
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: Desired Deliverables
+      description: What artifacts would help your team most? (e.g., sizing formula, KQL query, APIM policy fragment, Python CI gate rule, PR checklist item)
+    validations:
+      required: false
+  - type: checkboxes
+    id: coauthor
+    attributes:
+      label: Co-Authoring Interest
+      options:
+        - label: I'm interested in co-authoring or reviewing a PR for this topic.
