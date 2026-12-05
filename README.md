@@ -4,9 +4,17 @@
 [![Playbooks](https://img.shields.io/badge/Playbooks-5_Live_(39_Chapters)-0F766E?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/)
 [![Decision Studio](https://img.shields.io/badge/Decision_Studio-6_Interactive_Tools-7C3AED?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/)
 [![MIT Kits & Gates](https://img.shields.io/badge/MIT_Kits-7_Kits_%C2%B7_64_Gates-D97706?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits)
-[![License: MIT & CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-1D4ED8?style=for-the-badge)](./LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/Co--Authors-PRs_Welcome-10B981?style=for-the-badge)](./CONTRIBUTING.md)
 
-> **Quick Start:** [**Explore Live Hub**](https://jluocsa.github.io/enterprise-azure-ai-hub/) &middot; [**5 Playbooks Catalog**](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/) &middot; [**6-Tool Decision Studio**](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/) &middot; [**7 MIT Kits**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits) &middot; [**64 PR Checklists**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/migration-readiness-checklist) &middot; [**3-Week Delivery Scope**](https://jluocsa.github.io/enterprise-azure-ai-hub/operating-model/delivery-scoping)
+[![GitHub Release](https://img.shields.io/github/v/release/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=0078D4)](https://github.com/jluocsa/enterprise-azure-ai-hub/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=D97706)](https://github.com/jluocsa/enterprise-azure-ai-hub/stargazers)
+[![GitHub Discussions](https://img.shields.io/github/discussions/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=0F766E)](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions)
+[![Last Commit](https://img.shields.io/github/last-commit/jluocsa/enterprise-azure-ai-hub?style=flat-square&color=7C3AED)](https://github.com/jluocsa/enterprise-azure-ai-hub/commits/main)
+[![License: MIT & CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-1D4ED8?style=flat-square)](./LICENSE)
+
+> **Quick Start:** [**Explore Live Hub**](https://jluocsa.github.io/enterprise-azure-ai-hub/) &middot; [**5 Playbooks Catalog**](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/) &middot; [**6-Tool Decision Studio**](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/) &middot; [**7 MIT Kits**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits) &middot; [**64 PR Checklists**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/migration-readiness-checklist) &middot; [**Discussions & Q&A**](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions) &middot; [**Releases**](./CHANGELOG.md)
+>
+> **Follow updates without commit noise:** Click **Star** to bookmark and **Watch &rarr; Custom &rarr; Releases** at the top right of GitHub to get notified only when new playbooks, model-wave verifications, Decision Studio tools, or MIT release gates ship.
 
 A governed, multi-author architecture hub and interactive engineering workbench that converts **Customer-Zero** Microsoft Foundry and Azure AI production engagements into **5 full-stack reference playbooks (PTU/Caching, APIM AI Gateway, Multi-Region BCP, Sandboxed Agentic RAG & Fabric/Purview/Cosmos AI Data Strategy), a 6-tool interactive Decision Studio, 3-week delivery scopes, and 7 executable MIT release gates**.
 
@@ -37,7 +45,30 @@ Built with [VitePress](https://vitepress.dev/), styled with an executive Fluent 
 | **[Playbook 04 · Agentic Harness, Foundry IQ RAG & Evals](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/agentic-rag-evals/01-executive-thesis)** | 3-tier sandboxed agent runtimes (ACA Dynamic Sessions), grounded RAG, and 7-layer deterministic release gates | 6 chapters, AG-UI SSE isolation, Content Understanding ingestion, `gen_ai.*` OTel & contract gates |
 | **[Playbook 05 · AI Data Strategy, Fabric–Foundry & Governance](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/ai-data-strategy/01-executive-thesis)** | Unified AI data plane across Microsoft Fabric / OneLake & Fabric IQ, Purview DSPM for AI, and Cosmos DB DiskANN/RRF hybrid search | 6 chapters, `D1–D12` gates, dedicated F-SKU isolation, `<=5m`/`<=15m` ACL tombstoning & anti-poisoning |
 | **[Interactive Decision Studio](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/)** | Live client-side calculators and policy generators for architecture design sessions | Two-Regime PTU/TCO Simulator, APIM XML Builder, BCP Residency Advisor, ACA Sandbox & Eval Builder, AI Data Strategy Advisor & 30-Min Triage |
-| **[White Papers & MIT Engineering Kits](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/)** | Printable executive papers (`@media print`) + copy/download-ready CI, gateway & telemetry kits | `pcr_lint.py`, `agent_release_gate.py`, `data_readiness_gate.py`, `apim-foundry-spillover-policy.xml`, and 3 KQL workbooks |
+| **[White Papers & MIT Engineering Kits](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/)** | Printable executive papers (`@media print`) + copy/download-ready CI, gateway & telemetry kits | `pcr_lint.py`, `agent_release_gate.py`, `bcp_snapshot_gate.py`, `data_readiness_gate.py`, `apim-foundry-spillover-policy.xml`, 3 KQL workbooks & reusable GitHub Action (`action.yml`) |
+
+---
+
+## Drop-In GitHub Action: Run All 4 MIT Release Gates in CI
+
+Run `pcr_lint.py` (`PCR000–PCR006`), `agent_release_gate.py` (`ARG001–ARG007`), `bcp_snapshot_gate.py`, or `data_readiness_gate.py` (`DRG001–DRG007`) directly in GitHub Actions with zero dependencies, inline PR annotations, and Markdown job summaries:
+
+```yaml
+- name: Check Azure AI Prompt Caching Readiness (PCR000-PCR006)
+  uses: jluocsa/enterprise-azure-ai-hub@v2
+  with:
+    gate: pcr-lint
+    paths: ./src
+
+- name: Verify AI Data-Plane Readiness (DRG001-DRG007)
+  uses: jluocsa/enterprise-azure-ai-hub@v2
+  with:
+    gate: data-readiness
+    paths: ./artifacts/data-snapshot.json
+    contract: ./artifacts/data-readiness-contract.json
+```
+
+Supported `gate` values: `pcr-lint` (default), `agent-release`, `bcp-snapshot` (pass `expected:` manifest), and `data-readiness`.
 
 ---
 
@@ -71,9 +102,17 @@ enterprise-azure-ai-hub/
 │  ├─ check-sanitized.mjs                # Automated confidentiality, GUID, email & lockfile gate
 │  ├─ deploy-gh-pages.mjs                # Runs verify suite & publishes static build to gh-pages
 │  └─ run-python.mjs                     # Cross-platform Python 3 resolver (UTF-8 safe on Windows)
+├─ action.yml                            # Reusable GitHub Action wrapping all 4 Python MIT release gates
+├─ CHANGELOG.md                          # Versioned release notes (Watch -> Releases to follow)
+├─ CITATION.cff                          # Native GitHub "Cite this repository" metadata
+├─ CODE_OF_CONDUCT.md                    # Community standards & Contributor Covenant v2.1
 ├─ CONTRIBUTING.md                       # Multi-author workflow & 3-gate pre-publication checklist
+├─ LICENSE                               # MIT License (code, release gates, APIM XML, KQL & Action)
+├─ LICENSE-DOCS                          # CC BY 4.0 License (playbooks, diagrams & white papers)
+├─ SECURITY.md                           # Private security & sanitization-leak reporting policy
 └─ .github/
    ├─ CODEOWNERS                         # Per-track review ownership
+   ├─ ISSUE_TEMPLATE/                    # Structured forms: requests, Learn drift & Customer-Zero patterns
    ├─ agents/                            # hub-improver & hub-arb-reviewer agent definitions
    ├─ pull_request_template.md           # Sanitization, ARB & IP disposition attestation
    └─ workflows/                         # Continuous dual-agent loop + gh-pages verification
@@ -118,4 +157,9 @@ gh variable set PAUSE_AUTO_IMPROVE --body false -R jluocsa/enterprise-azure-ai-h
 ```
 
 
-> **Disclaimer:** Community architecture guidance grounded in public [Microsoft Learn](https://learn.microsoft.com/en-us/azure/foundry/) documentation. Personal and community views of the contributors; not official Microsoft product documentation or contractual SLA guidance.
+## Licensing, Community & Disclaimer
+
+- **Code, CLI Release Gates, APIM Policies, KQL Workbooks &amp; GitHub Action (`docs/public/kits/`, `action.yml`, `scripts/`):** [MIT License](./LICENSE)
+- **Documentation, Diagrams &amp; White Papers (`docs/**/*.md`):** [CC BY 4.0](./LICENSE-DOCS)
+- **Community &amp; Feedback:** Ask architecture questions or vote on priorities in [GitHub Discussions](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions), report Learn/SKU drift via [Issues](https://github.com/jluocsa/enterprise-azure-ai-hub/issues), and follow [`CONTRIBUTING.md`](./CONTRIBUTING.md) for co-authored PRs. If this hub saved your team time or capacity cost, **please star the repository and click Watch &rarr; Releases**.
+- **Disclaimer:** Community architecture guidance grounded in public [Microsoft Learn](https://learn.microsoft.com/en-us/azure/foundry/) documentation. Personal and community views of the contributors; not official Microsoft product documentation or contractual SLA guidance.

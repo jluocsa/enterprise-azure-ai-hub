@@ -1,0 +1,32 @@
+name: Report Microsoft Learn / SKU / Pricing Drift
+description: Flag a product behavior change, new model SKU, or outdated [M] citation against public Microsoft Learn docs.
+title: "[Learn Drift]: "
+labels: ["documentation", "bug"]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Affected Playbook Page, Decision Studio Tab, or Kit
+      placeholder: "e.g., docs/playbooks/ai-data-strategy/04-cosmos-hybrid-search.md or PtuCalculator.vue"
+    validations:
+      required: true
+  - type: input
+    id: learn-url
+    attributes:
+      label: Authoritative Public Microsoft Learn URL ([M] Source)
+      placeholder: "https://learn.microsoft.com/en-us/azure/foundry/..."
+    validations:
+      required: true
+  - type: textarea
+    id: delta
+    attributes:
+      label: What Changed?
+      description: Describe the delta between the hub's current guidance/math and published Microsoft Learn documentation.
+    validations:
+      required: true
+  - type: checkboxes
+    id: pr
+    attributes:
+      label: Pull Request
+      options:
+        - label: I can submit a PR updating the affected page and verification date.

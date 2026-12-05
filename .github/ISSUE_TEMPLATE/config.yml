@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Architecture Q&A & Track Discussions (GitHub Discussions)
+    url: https://github.com/jluocsa/enterprise-azure-ai-hub/discussions
+    about: Ask questions on PTU caching, APIM spillover, Multi-Region BCP, Agentic RAG, or Fabric/Purview/Cosmos AI data strategy.
+  - name: 6-Tool Interactive Decision Studio (Live Hub)
+    url: https://jluocsa.github.io/enterprise-azure-ai-hub/studio/
+    about: Model PTU/TCO, generate APIM spillover XML, size BCP surge, build eval contracts, and score 30-min intake live in your browser.
+  - name: Report a Security or Sanitization Leak Privately
+    url: https://github.com/jluocsa/enterprise-azure-ai-hub/security/advisories/new
+    about: Do not open a public issue for security bugs or confidential data leaks—use a private Security Advisory.

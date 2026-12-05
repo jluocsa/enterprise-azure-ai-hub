@@ -1,0 +1,209 @@
+name: 'Enterprise Azure AI Release Gates (PCR, Agent, BCP, Data)'
+description: 'Zero-dependency MIT CI release gates for Microsoft Foundry & Azure AI: prompt caching (PCR), agent traces (ARG), BCP parity, and Fabric/Purview/Cosmos data readiness (DRG).'
+author: 'Enterprise Azure AI Solution Industrialization Hub Contributors'
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  gate:
+    description: 'Which MIT release gate to run: "pcr-lint" (default), "agent-release", "bcp-snapshot", or "data-readiness".'
+    required: false
+    default: 'pcr-lint'
+  paths:
+    description: 'Target path(s) to scan or evaluate (source files/dirs for pcr-lint; JSONL trace for agent-release; JSON evidence/snapshot for bcp-snapshot or data-readiness).'
+    required: false
+    default: '.'
+  contract:
+    description: 'Optional acceptance contract JSON path (used by agent-release and data-readiness gates).'
+    required: false
+    default: ''
+  expected:
+    description: 'Expected stamps manifest JSON path (required when gate is "bcp-snapshot").'
+    required: false
+    default: ''
+  max-age-minutes:
+    description: 'Maximum stamp evidence age in minutes (used by bcp-snapshot, default: 15).'
+    required: false
+    default: '15'
+  fail-on-findings:
+    description: 'Fail the workflow step when gate violations are detected ("true" or "false").'
+    required: false
+    default: 'true'
+  annotate:
+    description: 'Emit inline GitHub Actions annotations for findings ("true" or "false").'
+    required: false
+    default: 'true'
+
+outputs:
+  findings-count:
+    description: 'Total number of gate violations detected.'
+    value: ${{ steps.ai-gate.outputs.findings-count }}
+  findings-file:
+    description: 'Path to the machine-readable JSON findings report.'
+    value: ${{ steps.ai-gate.outputs.findings-file }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Run Enterprise Azure AI Release Gate
+      id: ai-gate
+      shell: bash
+      env:
+        INPUT_GATE: ${{ inputs.gate }}
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_CONTRACT: ${{ inputs.contract }}
+        INPUT_EXPECTED: ${{ inputs.expected }}
+        INPUT_MAX_AGE: ${{ inputs.max-age-minutes }}
+        INPUT_FAIL: ${{ inputs.fail-on-findings }}
+        INPUT_ANNOTATE: ${{ inputs.annotate }}
+        KITS_DIR: ${{ github.action_path }}/docs/public/kits
+      run: |
+        python3 - <<'PY'
+        import json
+        import os
+        import shlex
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        gate = os.environ.get("INPUT_GATE", "pcr-lint").strip().lower()
+        raw_paths = os.environ.get("INPUT_PATHS", ".").strip() or "."
+        targets = shlex.split(raw_paths)
+        contract = os.environ.get("INPUT_CONTRACT", "").strip()
+        expected = os.environ.get("INPUT_EXPECTED", "").strip()
+        max_age = os.environ.get("INPUT_MAX_AGE", "15").strip() or "15"
+        fail_on_findings = os.environ.get("INPUT_FAIL", "true").lower() == "true"
+        annotate = os.environ.get("INPUT_ANNOTATE", "true").lower() == "true"
+        kits = Path(os.environ["KITS_DIR"])
+
+        if gate == "pcr-lint":
+            cmd = [sys.executable, str(kits / "pcr_lint.py"), *targets, "--json"]
+        elif gate == "agent-release":
+            cmd = [sys.executable, str(kits / "agent_release_gate.py"), targets[0], "--json"]
+            if contract:
+                cmd.extend(["--contract", contract])
+        elif gate == "data-readiness":
+            cmd = [sys.executable, str(kits / "data_readiness_gate.py"), targets[0], "--json"]
+            if contract:
+                cmd.extend(["--contract", contract])
+        elif gate == "bcp-snapshot":
+            if not expected:
+                sys.stderr.write("Error: 'expected' input is required when gate='bcp-snapshot'.\n")
+                sys.exit(2)
+            cmd = [
+                sys.executable,
+                str(kits / "bcp_snapshot_gate.py"),
+                targets[0],
+                "--expected",
+                expected,
+                "--max-age-minutes",
+                max_age,
+            ]
+        else:
+            sys.stderr.write(
+                f"Error: unsupported gate '{gate}'. Expected one of: pcr-lint, agent-release, bcp-snapshot, data-readiness.\n"
+            )
+            sys.exit(2)
+
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode not in (0, 1):
+            sys.stderr.write(proc.stderr or proc.stdout)
+            sys.exit(proc.returncode)
+
+        out_dir = Path(os.environ.get("RUNNER_TEMP", tempfile.gettempdir()))
+        report_path = out_dir / f"azure-ai-{gate}-report.json"
+
+        level = "error" if fail_on_findings else "warning"
+        findings_count = 0
+        summary_lines = [f"### Enterprise Azure AI Release Gate (`{gate}`)", ""]
+
+        if gate == "pcr-lint":
+            findings = json.loads(proc.stdout or "[]")
+            findings_count = len(findings)
+            report_path.write_text(json.dumps(findings, indent=2), encoding="utf-8")
+            for item in findings:
+                fp = str(item["file"]).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C")
+                msg = str(item["message"]).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                if annotate:
+                    print(f"::{level} file={fp},line={item['line']},title={item['rule']}::{msg}")
+                else:
+                    print(f"{item['file']}:{item['line']}: [{item['rule']}] {item['message']}")
+            if not findings:
+                summary_lines.append("PASSED: `0` `PCR000–PCR006` violations detected.")
+            else:
+                summary_lines.extend([
+                    f"Detected **{findings_count}** prompt-caching readiness violation(s):",
+                    "",
+                    "| Rule | File | Line | Message |",
+                    "| :--- | :--- | ---: | :--- |",
+                ])
+                for item in findings[:50]:
+                    safe_msg = str(item["message"]).replace("|", "\\|")
+                    summary_lines.append(f"| `{item['rule']}` | `{item['file']}` | {item['line']} | {safe_msg} |")
+                if findings_count > 50:
+                    summary_lines.append(f"\n_Showing first 50 of {findings_count} findings. Full JSON saved to `{report_path}`._")
+        elif gate in ("agent-release", "data-readiness"):
+            payload = json.loads(proc.stdout or "{}")
+            items = payload.get("failures" if gate == "agent-release" else "findings", [])
+            findings_count = len(items)
+            report_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            for msg in items:
+                clean_msg = str(msg).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                if annotate:
+                    print(f"::{level} title={gate}::{clean_msg}")
+                else:
+                    print(msg)
+            if findings_count == 0:
+                summary_lines.append(f"PASSED: `0` `{gate}` contract violations detected.")
+            else:
+                summary_lines.append(f"Detected **{findings_count}** `{gate}` violation(s):")
+                summary_lines.append("")
+                for msg in items[:50]:
+                    summary_lines.append(f"- {msg}")
+        else:
+            raw_err = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+            failures = [line for line in raw_err if not line.startswith("BCP snapshot gate FAILED:")]
+            findings_count = len(failures) if proc.returncode == 1 else 0
+            report_path.write_text(
+                json.dumps({"passed": proc.returncode == 0, "failures": failures, "stdout": proc.stdout.strip()}, indent=2),
+                encoding="utf-8",
+            )
+            if proc.stdout.strip():
+                print(proc.stdout.strip())
+            for msg in failures:
+                clean_msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                if annotate:
+                    print(f"::{level} title=bcp-snapshot::{clean_msg}")
+                else:
+                    print(msg, file=sys.stderr)
+            if proc.returncode == 0:
+                summary_lines.append(f"PASSED: {proc.stdout.strip()}")
+            else:
+                summary_lines.append(f"Detected **{findings_count}** BCP snapshot parity violation(s):")
+                summary_lines.append("")
+                for msg in failures[:50]:
+                    summary_lines.append(f"- {msg}")
+
+        summary_lines.append("")
+        summary_lines.append("Hub reference: [Enterprise Azure AI Engineering Kits](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits)")
+
+        github_output = os.environ.get("GITHUB_OUTPUT")
+        if github_output:
+            with open(github_output, "a", encoding="utf-8") as fh:
+                fh.write(f"findings-count={findings_count}\n")
+                fh.write(f"findings-file={report_path}\n")
+
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as fh:
+                fh.write("\n".join(summary_lines) + "\n")
+
+        if findings_count > 0:
+            print(f"\nDetected {findings_count} {gate} violation(s).")
+            if fail_on_findings:
+                sys.exit(1)
+        else:
+            print(f"PASSED: 0 {gate} violations detected.")
+        PY

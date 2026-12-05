@@ -1,0 +1,39 @@
+name: Propose a Sanitized Customer-Zero Pattern or Co-Author Contribution
+description: Contribute a field-validated architecture pattern, CI gate rule, APIM policy, KQL query, or industry profile across any of the 5 tracks.
+title: "[Pattern / Co-Author]: "
+labels: ["help wanted", "documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every contribution passes the **3-Gate Pre-Publication Checklist** (`CONTRIBUTING.md`): Sanitization (`npm run check:sanitized`), `[M]`/`[Arch]`/`[Agree]`/`[Validate]` source discipline, and IP/channel clearance.
+  - type: dropdown
+    id: contribution-type
+    attributes:
+      label: Contribution Type
+      options:
+        - "New Prompt-Caching Anti-Pattern or pcr_lint.py Rule (Playbook 01)"
+        - "APIM AI Gateway Policy / Spillover Pattern (Playbook 02)"
+        - "Multi-Region BCP Drill / Stamp Parity Rule (Playbook 03)"
+        - "Agentic RAG / ACA Sandbox / agent_release_gate.py Rule (Playbook 04)"
+        - "Fabric IQ / Purview DSPM / Cosmos Hybrid / data_readiness_gate.py Rule (Playbook 05)"
+        - "New Regulated Industry Workload Profile"
+    validations:
+      required: true
+  - type: textarea
+    id: provenance
+    attributes:
+      label: Anonymized Workload Provenance & Measured Outcome
+      description: Summarize the industry/workload archetype and measured production outcome without any customer-identifying details.
+      placeholder: "e.g., Multi-region regulated document-review platform — reduced 429 burst failures by 94% using APIM Retry-After spillover..."
+    validations:
+      required: true
+  - type: checkboxes
+    id: gates
+    attributes:
+      label: Pre-Submission Sanitization & IP Attestation
+      options:
+        - label: Zero customer names, stakeholder names, internal emails, or tenant/subscription GUIDs are included.
+          required: true
+        - label: Confirmed this proposal does NOT disclose an active / un-cleared patent or invention disclosure (IDF).
+          required: true

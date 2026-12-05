@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "Enterprise Azure AI — Solution Industrialization Hub"
+message: "If you use these playbooks, Decision Studio calculators, or MIT release gates (pcr_lint.py, agent_release_gate.py, bcp_snapshot_gate.py, data_readiness_gate.py, APIM XML, or KQL workbooks) in your architecture reviews, papers, or engineering standards, please cite this repository."
+type: software
+authors:
+  - name: "Enterprise Azure AI Solution Industrialization Hub Contributors"
+    website: "https://github.com/jluocsa/enterprise-azure-ai-hub"
+repository-code: "https://github.com/jluocsa/enterprise-azure-ai-hub"
+url: "https://jluocsa.github.io/enterprise-azure-ai-hub/"
+abstract: "Governed Customer-Zero architecture hub packaging 5 full-stack Microsoft Foundry & Azure AI playbooks (Prompt Caching & PTU, APIM AI Gateway, Multi-Region BCP, Sandboxed Agentic RAG & Evals, and Fabric/Purview/Cosmos AI Data Strategy), a 6-tool client-side Decision Studio, 64 cutover checklists, and executable MIT CI/gateway/KQL release gates."
+keywords:
+  - azure-openai
+  - microsoft-foundry
+  - azure-ai-foundry
+  - prompt-caching
+  - api-management
+  - agentic-rag
+  - microsoft-fabric
+  - microsoft-purview
+  - cosmos-db
+  - finops
+license: MIT
+version: "2.0.0"
+date-released: "2026-12-04"
