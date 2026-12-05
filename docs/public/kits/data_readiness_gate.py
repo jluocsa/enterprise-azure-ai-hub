@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Enterprise AI Frontier Studio — Flagship Foundry Hub · MIT Engineering Kit
+Enterprise Azure AI Solution Industrialization Hub — MIT Engineering Kit
 Artifact: data_readiness_gate.py (Playbook 05 · AI Data Strategy & Governance CI Gate)
 
 Verifies offline AI data-plane readiness snapshots (JSON) against deterministic

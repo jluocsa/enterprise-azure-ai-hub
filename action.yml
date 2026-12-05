@@ -1,6 +1,6 @@
-name: 'Enterprise AI Frontier Studio Release Gates (PCR, Agent, BCP, Data)'
+name: 'Enterprise Azure AI Release Gates (PCR, Agent, BCP, Data)'
 description: 'Zero-dependency MIT CI gates for Microsoft Foundry & Azure AI: prompt caching, agent traces, BCP parity & data readiness.'
-author: 'Enterprise AI Frontier Studio — Flagship Foundry Hub Contributors'
+author: 'Enterprise Azure AI Solution Industrialization Hub Contributors'
 branding:
   icon: 'shield'
   color: 'blue'
@@ -46,7 +46,7 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    - name: Run Enterprise AI Frontier Studio Release Gate
+    - name: Run Enterprise Azure AI Release Gate
       id: ai-gate
       shell: bash
       env:
@@ -117,7 +117,7 @@ runs:
 
         level = "error" if fail_on_findings else "warning"
         findings_count = 0
-        summary_lines = [f"### Enterprise AI Frontier Studio Release Gate (`{gate}`)", ""]
+        summary_lines = [f"### Enterprise Azure AI Release Gate (`{gate}`)", ""]
 
         if gate == "pcr-lint":
             findings = json.loads(proc.stdout or "[]")
@@ -187,7 +187,7 @@ runs:
                     summary_lines.append(f"- {msg}")
 
         summary_lines.append("")
-        summary_lines.append("Hub reference: [Enterprise AI Frontier Studio — Flagship Foundry Hub Engineering Kits](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits)")
+        summary_lines.append("Hub reference: [Enterprise Azure AI Engineering Kits](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits)")
 
         github_output = os.environ.get("GITHUB_OUTPUT")
         if github_output:

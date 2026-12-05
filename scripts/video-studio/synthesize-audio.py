@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Studio Audio, Timeline & WebVTT Generator for Enterprise AI Frontier Studio — Flagship Foundry Hub Intro Video.
+Studio Audio, Timeline & WebVTT Generator for Enterprise Azure AI Hub Intro Video.
 
 Synthesizes neural voiceover stems via edge-tts, captures exact word-boundary
 timestamps, mixes a custom 48 kHz stereo ambient keynote score with lookahead
@@ -64,12 +64,12 @@ SCENES = [
     },
     {
         "id": "02-hub-overview",
-        "chapter": "02 · Enterprise AI Frontier Studio v2.0",
-        "shortLabel": "02 · Flagship Foundry Hub",
-        "kicker": "MICROSOFT FOUNDRY & AZURE AI · FLAGSHIP FOUNDRY HUB",
-        "title": "Enterprise AI Frontier Studio — Flagship Foundry Hub",
+        "chapter": "02 · Solution Industrialization Hub v2.0",
+        "shortLabel": "02 · Full-Stack Hub",
+        "kicker": "MICROSOFT FOUNDRY & AZURE AI · SOLUTION INDUSTRIALIZATION HUB",
+        "title": "Enterprise Azure AI Solution Industrialization Hub",
         "narration": (
-            "Welcome to the Enterprise AI Frontier Studio — Flagship Foundry Hub, version two-point-zero. "
+            "Welcome to the Enterprise Azure AI Solution Industrialization Hub, version two-point-zero. "
             "Across the Home Overview, Architecture Catalog, and fifty-two verified subpages, "
             "this governed workbench unites five live Customer-Zero playbooks spanning thirty-nine chapters, "
             "a Regulated Multi-Engagement Profile, a six-tool Decision Studio, "
@@ -821,7 +821,7 @@ async def main() -> None:
     vtt_path.write_text("\n".join(vtt_lines), encoding="utf-8")
 
     timeline = {
-        "title": "Enterprise AI Frontier Studio — Flagship Foundry Hub v2.0 (CSA Forum Introduction)",
+        "title": "Enterprise Azure AI — Solution Industrialization Hub v2.0 (CSA Forum Introduction)",
         "voice": VOICE_NAME,
         "sampleRate": SAMPLE_RATE,
         "totalDuration": total_duration,

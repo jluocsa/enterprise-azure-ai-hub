@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cross-platform Python 3 launcher for Enterprise AI Frontier Studio (Flagship Foundry Hub) verification gates.
+ * Cross-platform Python 3 launcher for Enterprise Azure AI Hub verification gates.
  * Automatically skips broken Windows Store execution aliases (`WindowsApps\python3.exe`)
  * and enforces UTF-8 stdio across Windows, macOS, and Linux.
  *

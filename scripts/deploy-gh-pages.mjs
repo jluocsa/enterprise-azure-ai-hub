@@ -62,7 +62,7 @@ try {
     [
       'commit',
       '-m',
-      'Deploy Enterprise AI Frontier Studio — Flagship Foundry Hub to gh-pages\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>',
+      'Deploy Enterprise Azure AI Solution Industrialization Hub to gh-pages\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>',
     ],
     { cwd: tmpDir, stdio: 'inherit', windowsHide: true }
   )

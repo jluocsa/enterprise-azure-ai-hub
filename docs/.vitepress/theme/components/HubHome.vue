@@ -21,7 +21,7 @@ function printOverview() {
 
 async function copyCustomerPitch() {
   const pitch = [
-    `Enterprise AI Frontier Studio — Flagship Foundry Hub (v2.0 · Verified ${verifiedStamp.value})`,
+    `Enterprise Azure AI — Solution Industrialization Hub (v2.0 · Verified ${verifiedStamp.value})`,
     `• Full-Stack Scope: 5 Customer-Zero validated playbooks covering Prompt Caching & PTU Economics (GPT-5.6/6/6.1), Multi-Backend APIM AI Gateway, Multi-Region Foundry BCP & Residency, Sandboxed Agentic RAG + 7-Layer Evals, and AI Data Strategy (Microsoft Fabric / OneLake & Fabric IQ, Purview DSPM for AI, Cosmos DB DiskANN/RRF Hybrid).`,
     `• Proven Outcomes: 2.56× PTU capacity spike prevented · 71% seasonal filing-cliff TCO saved · <15s gateway failover RTO · 64 release readiness gates.`,
     `• Interactive Workbench & MIT Kits: Live PTU/TCO simulator, APIM XML policy generator, BCP cold-cache surge advisor, ACA Sandbox & Eval builder, AI Data Strategy Advisor, 30-min multi-track intake triage, Python CLIs, and App Insights KQL gates.`,
@@ -335,12 +335,12 @@ const deliveryWeeks = [
         <div class="hh-hero-copy">
           <div class="ms-eyebrow">
             <span class="ms-eyebrow-dot"></span>
-            <span>MICROSOFT FOUNDRY &amp; AZURE AI &middot; CUSTOMER-ZERO WORKBENCH</span>
+            <span>MICROSOFT FOUNDRY &amp; AZURE AI &middot; FIELD ARCHITECTURE HUB</span>
           </div>
 
           <h1 class="hh-title">
-            Enterprise AI Frontier Studio
-            <span class="ms-hero-accent">Flagship Foundry Hub</span>
+            Enterprise Azure AI
+            <span class="ms-hero-accent">Solution Industrialization Hub</span>
           </h1>
 
           <p class="hh-lead">
@@ -389,7 +389,7 @@ const deliveryWeeks = [
           </div>
 
           <div class="ms-companion-bar no-print">
-            <span class="ms-companion-badge">FLAGSHIP FOUNDRY HUB (v2.0)</span>
+            <span class="ms-companion-badge">FLAGSHIP FULL-STACK HUB (v2.0)</span>
             <span>
               All <strong>5 live playbooks</strong>, <strong>6-tool Decision Studio</strong> &amp; <strong>64 gates</strong>.
               Want only the lightweight <strong>Prompt Caching &amp; PTU Cutover Guide + ADR Pilot</strong>?

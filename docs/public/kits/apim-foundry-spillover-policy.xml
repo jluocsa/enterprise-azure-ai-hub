@@ -1,5 +1,5 @@
 <!--
-  Enterprise AI Frontier Studio — Flagship Foundry Hub · MIT Engineering Kit
+  Enterprise Azure AI Solution Industrialization Hub — MIT Engineering Kit
   Artifact: apim-foundry-spillover-policy.xml (Playbook 02)
   Purpose:  Managed Identity RBAC, Out-of-Band FinOps Header Extraction,
             GPT-5.6 PTU-M Breakpoint Guard, 429/503 Retry-After Spillover,
