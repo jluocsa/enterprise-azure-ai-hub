@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Enterprise AI Frontier Studio — Flagship Foundry Hub
+ * Enterprise Azure AI Solution Industrialization Hub
  * Built-In Self-Recursive Dual-Agent Daemon (ImproverAgent + ARB ReviewerAgent)
  *
  * Modes:
@@ -894,7 +894,7 @@ export async function runImprovementCycle() {
       let proposal = {
         pr_title: `improve(auto): automated hub enhancement (${branchName})`,
         commit_message: `improve(hub): automated hub enhancement`,
-        track: 'Enterprise AI Frontier Studio',
+        track: 'Enterprise Azure AI Hub',
         what_changed: ['Applied verified surgical hub improvement.'],
         why_high_roi: 'Continuous governed quality improvement.',
         sources_cited: ['https://learn.microsoft.com/en-us/azure/foundry/'],

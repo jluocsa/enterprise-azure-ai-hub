@@ -8,9 +8,9 @@ const buildTimestamp = Date.now()
 const buildVerifiedStamp = formatPacificTimestamp(buildTimestamp)
 
 export default defineConfig({
-  title: 'Enterprise AI Frontier Studio',
+  title: 'Azure AI Industrialization Hub',
   description:
-    'Enterprise AI Frontier Studio — Flagship Foundry Hub: Customer-Zero validated architecture playbooks, interactive PTU/TCO, BCP & AI Data Strategy calculators, APIM AI Gateway policies, sandboxed agentic RAG patterns, and executable MIT release gates for Microsoft Foundry.',
+    'Enterprise Azure AI Solution Industrialization Hub — Customer-Zero validated architecture playbooks, interactive PTU/TCO, BCP & AI Data Strategy calculators, APIM AI Gateway policies, sandboxed agentic RAG patterns, and executable MIT release gates for Microsoft Foundry.',
   lang: 'en-US',
   base,
   cleanUrls: true,
@@ -29,7 +29,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['link', { rel: 'icon', href: `${base}favicon.ico` }],
     ['meta', { name: 'theme-color', content: '#0067b8' }],
-    ['meta', { property: 'og:site_name', content: 'Enterprise AI Frontier Studio — Flagship Foundry Hub' }],
+    ['meta', { property: 'og:site_name', content: 'Enterprise Azure AI Solution Industrialization Hub' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:locale', content: 'en_US' }],
     ['meta', { property: 'og:image', content: `${siteUrl}og-card.png` }],
@@ -40,7 +40,7 @@ export default defineConfig({
       {
         property: 'og:image:alt',
         content:
-          'Enterprise AI Frontier Studio — Flagship Foundry Hub: 5 Live Playbooks, Interactive Decision Studio & Executable MIT Release Gates',
+          'Enterprise Azure AI Solution Industrialization Hub — 5 Live Playbooks, Interactive Decision Studio & Executable MIT Release Gates',
       },
     ],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
@@ -60,8 +60,8 @@ export default defineConfig({
     const canonicalUrl = `${siteUrl}${relPath}`
     const pageTitle =
       pageData.relativePath === 'index.md'
-        ? 'Enterprise AI Frontier Studio — Flagship Foundry Hub'
-        : `${pageData.title} | Enterprise AI Frontier Studio`
+        ? 'Enterprise Azure AI | Solution Industrialization Hub'
+        : `${pageData.title} | Enterprise Azure AI Hub`
     const pageDesc =
       pageData.description ||
       pageData.frontmatter.description ||
@@ -572,7 +572,7 @@ export default defineConfig({
 
     footer: {
       message:
-        'Enterprise AI Frontier Studio — Flagship Foundry Hub &middot; Customer-Zero validated patterns grounded in public <a href="https://learn.microsoft.com/en-us/azure/foundry/" target="_blank" rel="noopener">Microsoft Learn</a> documentation.',
+        'Enterprise Azure AI Solution Industrialization Hub — Customer-Zero validated patterns grounded in public <a href="https://learn.microsoft.com/en-us/azure/foundry/" target="_blank" rel="noopener">Microsoft Learn</a> documentation.',
       copyright:
         '&copy; 2026 Contributors &middot; Documentation under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> &middot; Code, Policies &amp; Engineering Kits under <a href="https://github.com/jluocsa/enterprise-azure-ai-hub/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>',
     },

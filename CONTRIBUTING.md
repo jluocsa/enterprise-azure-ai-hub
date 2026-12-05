@@ -1,6 +1,6 @@
 # Contributing & Co-Authoring Guide
 
-The **Enterprise AI Frontier Studio — Flagship Foundry Hub** operates as a **governed, multi-author architecture repository**. Every playbook, decision tool, and engineering kit originates from validated production engineering (**Customer-Zero**) and passes three mandatory pre-publication gates.
+The **Enterprise Azure AI Solution Industrialization Hub** operates as a **governed, multi-author architecture repository**. Every playbook, decision tool, and engineering kit originates from validated production engineering (**Customer-Zero**) and passes three mandatory pre-publication gates.
 
 ## 1. Repository & Track Ownership
 

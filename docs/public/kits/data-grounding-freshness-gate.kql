@@ -1,5 +1,5 @@
 // ============================================================================
-// Enterprise AI Frontier Studio — Flagship Foundry Hub · MIT Engineering Kit
+// Enterprise Azure AI Solution Industrialization Hub — MIT Engineering Kit
 // Artifact: data-grounding-freshness-gate.kql (Playbook 05)
 // Purpose:  Monitors AI Data Plane health across Microsoft Fabric / Fabric IQ,
 //           Microsoft Purview DSPM sensitivity label coverage, Entra ACL

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Enterprise AI Frontier Studio — Flagship Foundry Hub · MIT Engineering Kit
+Enterprise Azure AI Solution Industrialization Hub — MIT Engineering Kit
 Artifact: agent_release_gate.py (Playbook 04 · Deterministic CI Release Verifier)
 
 Verifies offline agent execution evidence (JSONL turns) against deterministic
