@@ -34,6 +34,10 @@ inputs:
     description: 'Emit inline GitHub Actions annotations for findings ("true" or "false").'
     required: false
     default: 'true'
+  sarif:
+    description: 'Emit a SARIF v2.1.0 report for the pcr-lint gate and expose it as sarif-file ("true" or "false").'
+    required: false
+    default: 'false'
 
 outputs:
   findings-count:
@@ -42,6 +46,9 @@ outputs:
   findings-file:
     description: 'Path to the machine-readable JSON findings report.'
     value: ${{ steps.ai-gate.outputs.findings-file }}
+  sarif-file:
+    description: 'Path to the SARIF v2.1.0 report when pcr-lint runs with sarif enabled.'
+    value: ${{ steps.ai-gate.outputs.sarif-file }}
 
 runs:
   using: 'composite'
@@ -57,6 +64,7 @@ runs:
         INPUT_MAX_AGE: ${{ inputs.max-age-minutes }}
         INPUT_FAIL: ${{ inputs.fail-on-findings }}
         INPUT_ANNOTATE: ${{ inputs.annotate }}
+        INPUT_SARIF: ${{ inputs.sarif }}
         KITS_DIR: ${{ github.action_path }}/docs/public/kits
       run: |
         python3 - <<'PY'
@@ -76,10 +84,11 @@ runs:
         max_age = os.environ.get("INPUT_MAX_AGE", "15").strip() or "15"
         fail_on_findings = os.environ.get("INPUT_FAIL", "true").lower() == "true"
         annotate = os.environ.get("INPUT_ANNOTATE", "true").lower() == "true"
+        sarif_enabled = os.environ.get("INPUT_SARIF", "false").lower() == "true"
         kits = Path(os.environ["KITS_DIR"])
 
         if gate == "pcr-lint":
-            cmd = [sys.executable, str(kits / "pcr_lint.py"), *targets, "--json"]
+            cmd = [sys.executable, str(kits / "pcr_lint.py"), *targets, "--sarif" if sarif_enabled else "--json"]
         elif gate == "agent-release":
             cmd = [sys.executable, str(kits / "agent_release_gate.py"), targets[0], "--json"]
             if contract:
@@ -119,8 +128,23 @@ runs:
         findings_count = 0
         summary_lines = [f"### Enterprise Azure AI Release Gate (`{gate}`)", ""]
 
+        sarif_path = None
         if gate == "pcr-lint":
-            findings = json.loads(proc.stdout or "[]")
+            payload = json.loads(proc.stdout or ("{}" if sarif_enabled else "[]"))
+            if sarif_enabled:
+                sarif_path = out_dir / "azure-ai-pcr-lint-report.sarif"
+                sarif_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+                findings = []
+                for result in payload.get("runs", [{}])[0].get("results", []):
+                    physical = result["locations"][0]["physicalLocation"]
+                    findings.append({
+                        "rule": result["ruleId"],
+                        "file": physical["artifactLocation"]["uri"],
+                        "line": physical["region"]["startLine"],
+                        "message": result["message"]["text"],
+                    })
+            else:
+                findings = payload
             findings_count = len(findings)
             report_path.write_text(json.dumps(findings, indent=2), encoding="utf-8")
             for item in findings:
@@ -194,6 +218,7 @@ runs:
             with open(github_output, "a", encoding="utf-8") as fh:
                 fh.write(f"findings-count={findings_count}\n")
                 fh.write(f"findings-file={report_path}\n")
+                fh.write(f"sarif-file={sarif_path or ''}\n")
 
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary_path:
