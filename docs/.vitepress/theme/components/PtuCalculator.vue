@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 interface ModelSpec {
   id: string
@@ -120,6 +120,7 @@ const surgeMultiplier = ref<number | string>(4)
 const surgeMonths = ref<number | string>(2)
 const activePreset = ref('doc-review')
 const copiedSizing = ref(false)
+const copiedLink = ref(false)
 
 interface Preset {
   id: string
@@ -341,6 +342,76 @@ async function copyEstimate() {
     }, 2200)
   } catch {}
 }
+
+function buildShareUrl(): string {
+  if (typeof window === 'undefined' || !window.location) return ''
+  const values = validatedInputs.value.values
+  const m = spec.value
+  if (!values || !m) return ''
+  const params = new URLSearchParams()
+  params.set('model', m.id)
+  params.set('rpm', String(values.rpm))
+  params.set('in', String(values.input))
+  params.set('out', String(values.output))
+  params.set('hit', String(values.hitPct))
+  if (m.regime === 'gpt6') {
+    params.set('rw', String(values.rw))
+  }
+  if (showSeasonal.value) {
+    params.set('surge', String(values.mult))
+    params.set('months', String(values.months))
+  }
+  const hash = window.location.hash || (window.location.pathname.includes('/studio') ? '#ptu' : '')
+  return `${window.location.origin}${window.location.pathname}?${params.toString()}${hash}`
+}
+
+async function copyShareLink() {
+  if (!calc.value) return
+  const url = buildShareUrl()
+  if (!url) return
+  try {
+    window.history?.replaceState?.(null, '', url)
+  } catch {}
+  try {
+    await navigator.clipboard.writeText(url)
+    copiedLink.value = true
+    setTimeout(() => {
+      copiedLink.value = false
+    }, 2200)
+  } catch {}
+}
+
+onMounted(() => {
+  if (typeof window === 'undefined' || !window.location?.search) return
+  const params = new URLSearchParams(window.location.search)
+  let hydrated = false
+  const model = params.get('model')
+  if (model && MODELS.some(m => m.id === model)) {
+    selectedId.value = model
+    hydrated = true
+  }
+  const parseNum = (key: string, min: number, max: number): number | null => {
+    const raw = params.get(key)
+    if (raw === null || raw.trim() === '') return null
+    const val = Number(raw)
+    return Number.isFinite(val) && val >= min && val <= max ? val : null
+  }
+  const rpm = parseNum('rpm', 1, 100000)
+  if (rpm !== null) { peakRpm.value = rpm; hydrated = true }
+  const inputTok = parseNum('in', 100, 272000)
+  if (inputTok !== null) { avgInput.value = inputTok; hydrated = true }
+  const outputTok = parseNum('out', 10, 100000)
+  if (outputTok !== null) { avgOutput.value = outputTok; hydrated = true }
+  const hit = parseNum('hit', 0, 98)
+  if (hit !== null) { cacheHitPct.value = hit; hydrated = true }
+  const rw = parseNum('rw', 1, 100)
+  if (rw !== null) { rwRatio.value = rw; hydrated = true }
+  const surge = parseNum('surge', 1, 10)
+  if (surge !== null) { surgeMultiplier.value = surge; hydrated = true }
+  const months = parseNum('months', 1, 6)
+  if (months !== null) { surgeMonths.value = months; hydrated = true }
+  if (hydrated) activePreset.value = 'custom'
+})
 </script>
 
 <template>
@@ -352,6 +423,9 @@ async function copyEstimate() {
       </div>
       <div class="ptu-header-right">
         <span class="ev-badge ev-m">[M] Learn Formulas</span>
+        <button type="button" class="ptu-share-btn no-print" :disabled="!calc" @click="copyShareLink">
+          {{ copiedLink ? '✓ Copied Link' : 'Share Scenario URL' }}
+        </button>
         <button type="button" class="ptu-copy-btn no-print" :disabled="!calc" @click="copyEstimate">
           {{ copiedSizing ? '✓ Copied Estimate' : 'Copy Markdown Estimate' }}
         </button>
@@ -468,6 +542,18 @@ async function copyEstimate() {
         <code>{{ spec.id }}</code> on <strong>PTU-M does NOT support explicit breakpoints</strong> (strip <code>prompt_cache_breakpoint</code> in APIM on the PTU leg; preserve Pos 1–6 ordering + sharded <code>prompt_cache_key</code>). Cached tokens deduct <strong>100%</strong> from PTU draw.
       </span>
     </p>
+
+    <div class="ptu-star-bar no-print">
+      <span>Saved you sizing time or prevented a PTU surprise? Bookmark updates &amp; share with your team:</span>
+      <a
+        class="ptu-star-link"
+        href="https://github.com/jluocsa/enterprise-azure-ai-hub"
+        target="_blank"
+        rel="noopener"
+      >
+        ★ Star on GitHub &nearr;
+      </a>
+    </div>
   </div>
 </template>
 
@@ -506,9 +592,11 @@ async function copyEstimate() {
 }
 .ptu-header-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+.ptu-share-btn,
 .ptu-copy-btn {
   padding: 5px 12px;
   border-radius: 6px;
@@ -520,13 +608,50 @@ async function copyEstimate() {
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
-.ptu-copy-btn:hover {
+.ptu-share-btn:hover:not(:disabled),
+.ptu-copy-btn:hover:not(:disabled) {
   background: var(--vp-c-brand-1);
   color: #fff;
 }
+.ptu-share-btn:disabled,
 .ptu-copy-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+.ptu-star-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--ms-border-subtle);
+  font-size: 0.78rem;
+  color: var(--vp-c-text-2);
+}
+.ptu-star-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309 !important;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.ptu-star-link:hover {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: #d97706;
+}
+:global(.dark) .ptu-star-link {
+  border-color: rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d !important;
 }
 .ptu-input-errors {
   margin-bottom: 16px;

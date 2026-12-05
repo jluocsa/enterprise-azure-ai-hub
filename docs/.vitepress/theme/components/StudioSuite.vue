@@ -171,9 +171,19 @@ watch(
             <strong>Active Tool:</strong>
             {{ tabs.find(t => t.id === activeTab)?.title }}
           </span>
-          <a :href="withBase(tabs.find(t => t.id === activeTab)?.playbookHref || '/playbooks/')" class="st-context-link">
-            {{ tabs.find(t => t.id === activeTab)?.playbookLabel }}
-          </a>
+          <div class="st-context-actions">
+            <a :href="withBase(tabs.find(t => t.id === activeTab)?.playbookHref || '/playbooks/')" class="st-context-link">
+              {{ tabs.find(t => t.id === activeTab)?.playbookLabel }}
+            </a>
+            <a
+              class="st-star-pill no-print"
+              href="https://github.com/jluocsa/enterprise-azure-ai-hub"
+              target="_blank"
+              rel="noopener"
+            >
+              ★ Star on GitHub &nearr;
+            </a>
+          </div>
         </div>
 
         <div id="studio-panel-ptu" role="tabpanel" aria-labelledby="ptu" tabindex="0" v-show="activeTab === 'ptu'">
@@ -317,6 +327,12 @@ watch(
   background: var(--vp-c-bg-soft);
   font-size: 0.84rem;
 }
+.st-context-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
 .st-context-link {
   font-weight: 600;
   color: var(--vp-c-brand-1);
@@ -324,5 +340,28 @@ watch(
 }
 .st-context-link:hover {
   text-decoration: underline;
+}
+.st-star-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.08);
+  color: #b45309 !important;
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-decoration: none !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.st-star-pill:hover {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: #d97706;
+}
+:global(.dark) .st-star-pill {
+  border-color: rgba(251, 191, 36, 0.42);
+  background: rgba(251, 191, 36, 0.12);
+  color: #fcd34d !important;
 }
 </style>
