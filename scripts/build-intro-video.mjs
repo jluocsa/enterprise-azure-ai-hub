@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deterministic Studio Video Builder for Enterprise Azure AI Solution Industrialization Hub.
+ * Deterministic Studio Video Builder for Enterprise AI Frontier Studio — Flagship Foundry Hub.
  *
  * Orchestrates:
  *   1. Neural voiceover + 48 kHz ambient score + WebVTT captions (synthesize-audio.py)

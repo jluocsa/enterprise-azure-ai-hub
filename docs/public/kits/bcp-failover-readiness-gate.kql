@@ -1,5 +1,5 @@
 // ============================================================================
-// Enterprise Azure AI Solution Industrialization Hub — MIT Engineering Kit
+// Enterprise AI Frontier Studio — Flagship Foundry Hub · MIT Engineering Kit
 // Artifact: bcp-failover-readiness-gate.kql (Playbook 03)
 // Purpose:  Audits multi-region Microsoft Foundry stamp health, snapshot drift,
 //           cold-cache failover surge TPM, and HTTP 429 escape rate during
