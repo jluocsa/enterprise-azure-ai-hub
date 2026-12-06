@@ -1,56 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Enterprise Azure AI Solution Industrialization Hub">
   <defs>
-    <!-- Deep Burnt-Amber & Solar-Crimson Obsidian Jewel Base -->
+    <!-- Corporate Deep Blue Navy Base -->
     <linearGradient id="hub-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#220b03"/>
-      <stop offset="52%" stop-color="#451606"/>
-      <stop offset="100%" stop-color="#4c0f1f"/>
+      <stop offset="0%" stop-color="#031026"/>
+      <stop offset="52%" stop-color="#08214a"/>
+      <stop offset="100%" stop-color="#0d336e"/>
     </linearGradient>
 
-    <!-- Molten Tangerine & Coral Frontier Key-Light -->
+    <!-- Corporate Azure Key-Light Glow -->
     <radialGradient id="hub-aura-tl" cx="26%" cy="20%" r="72%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.48"/>
-      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#220b03" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.44"/>
+      <stop offset="55%" stop-color="#0078d4" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#031026" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="hub-aura-br" cx="80%" cy="82%" r="64%">
-      <stop offset="0%" stop-color="#fb7185" stop-opacity="0.36"/>
-      <stop offset="100%" stop-color="#220b03" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#1d4ed8" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#031026" stop-opacity="0"/>
     </radialGradient>
 
-    <!-- Luminous Peach-Orange-to-Solar-Coral Jewel Rim -->
+    <!-- Crisp Corporate Ice-Blue to Azure Bezel -->
     <linearGradient id="hub-rim" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fed7aa" stop-opacity="0.98"/>
-      <stop offset="50%" stop-color="#fb923c" stop-opacity="0.92"/>
-      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.96"/>
+      <stop offset="0%" stop-color="#bfdbfe" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#3b82f6" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#0078d4" stop-opacity="0.96"/>
     </linearGradient>
 
-    <!-- Opposing Split Orbital Ring Arcs -->
+    <!-- Opposing Split Orbital Reactor Arcs in Corporate Deep Blue -->
     <linearGradient id="hub-arc-tl" x1="0" y1="1" x2="1" y2="0">
-      <stop offset="0%" stop-color="#f97316"/>
-      <stop offset="52%" stop-color="#fdba74"/>
+      <stop offset="0%" stop-color="#0078d4"/>
+      <stop offset="52%" stop-color="#93c5fd"/>
       <stop offset="100%" stop-color="#ffffff"/>
     </linearGradient>
     <linearGradient id="hub-arc-br" x1="1" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fb923c"/>
-      <stop offset="55%" stop-color="#f43f5e"/>
-      <stop offset="100%" stop-color="#be123c"/>
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="55%" stop-color="#0078d4"/>
+      <stop offset="100%" stop-color="#0b3b82"/>
     </linearGradient>
 
-    <!-- Blazing Solar Core Halo & Star -->
+    <!-- Central Core Halo & Star -->
     <radialGradient id="hub-core-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.62"/>
-      <stop offset="68%" stop-color="#f43f5e" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#220b03" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.58"/>
+      <stop offset="68%" stop-color="#0078d4" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#031026" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="hub-star" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="65%" stop-color="#ffedd5"/>
-      <stop offset="100%" stop-color="#fdba74"/>
+      <stop offset="65%" stop-color="#eff6ff"/>
+      <stop offset="100%" stop-color="#bfdbfe"/>
     </linearGradient>
   </defs>
 
-  <!-- Edge-to-Edge Solar Amber-Crimson Jewel Squircle -->
+  <!-- Edge-to-Edge Corporate Deep Blue Squircle -->
   <rect width="64" height="64" rx="14.5" fill="url(#hub-bg)"/>
   <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-tl)"/>
   <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-br)"/>
@@ -60,14 +60,14 @@
   <path d="M 14.62 38.33 A 18.5 18.5 0 0 1 40.69 15.67" fill="none" stroke="url(#hub-arc-tl)" stroke-width="7.4" stroke-linecap="round"/>
   <path d="M 49.38 25.67 A 18.5 18.5 0 0 1 23.31 48.33" fill="none" stroke="url(#hub-arc-br)" stroke-width="7.4" stroke-linecap="round"/>
 
-  <!-- Subtle Specular Highlight on Upper Solar Arc -->
-  <path d="M 15.8 34.5 A 18.5 18.5 0 0 1 38.4 15.2" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1.2" stroke-linecap="round"/>
+  <!-- Subtle Specular Highlight on Upper Arc -->
+  <path d="M 15.8 34.5 A 18.5 18.5 0 0 1 38.4 15.2" fill="none" stroke="#ffffff" stroke-opacity="0.60" stroke-width="1.2" stroke-linecap="round"/>
 
   <!-- Opposing Orbital Satellite Sparks inside the Energy Gaps -->
-  <circle cx="47.2" cy="16.8" r="2.9" fill="#ffedd5"/>
-  <circle cx="16.8" cy="47.2" r="2.9" fill="#fda4af"/>
+  <circle cx="47.2" cy="16.8" r="2.9" fill="#dbeafe"/>
+  <circle cx="16.8" cy="47.2" r="2.9" fill="#93c5fd"/>
 
-  <!-- Central Solar Reactor Halo + Radiant 4-Point Frontier Hub Star -->
+  <!-- Central Halo + Radiant 4-Point Hub Star -->
   <circle cx="32" cy="32" r="13.2" fill="url(#hub-core-glow)"/>
   <path d="M32 20.4 C33.6 27.3 36.7 30.4 43.6 32 C36.7 33.6 33.6 36.7 32 43.6 C30.4 36.7 27.3 33.6 20.4 32 C27.3 30.4 30.4 27.3 32 20.4 Z" fill="url(#hub-star)"/>
 </svg>
