@@ -1,0 +1,192 @@
+name: PR Verify, ARB Review, Approve & Auto-Merge
+
+# Automated Architecture Review Board (ARB) gate for every Pull Request into `main`:
+#   1. On feature-branch pushes (even from GitHub Web UI), auto-opens a PR if none exists yet.
+#   2. Runs the full deterministic verification suite (`npm run verify` + `npm run check:daemon`).
+#   3. Evaluates the diff using `hub-arb-reviewer` (Copilot CLI via `HUB_AUTOMATION_PAT` if set,
+#      otherwise zero-PAT GitHub Models REST API via built-in `GITHUB_TOKEN` with `models: read`).
+#   4. Posts an official `APPROVED` (or `CHANGES REQUESTED`) review as `github-actions[bot]`.
+#   5. Squash-merges eligible same-repo non-draft owner PRs (preserving `Co-authored-by:` trailers;
+#      skip with Draft PR or `no-automerge` label) and immediately publishes `gh-pages`.
+#
+# Quick Pause / Resume:
+#   gh variable set PAUSE_PR_AGENT --body true  -R jluocsa/enterprise-azure-ai-hub
+#   gh variable set PAUSE_PR_AGENT --body false -R jluocsa/enterprise-azure-ai-hub
+
+on:
+  push:
+    branches-ignore:
+      - main
+      - gh-pages
+      - 'improve/auto-*'
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: 'Open Pull Request number to verify, ARB-review, and merge'
+        required: true
+        type: number
+
+permissions:
+  contents: write
+  pull-requests: write
+  models: read
+
+jobs:
+  auto-open-pr:
+    name: Auto-Open PR for Feature Branch Push
+    if: github.event_name == 'push' && vars.PAUSE_PR_AGENT != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: auto-open-pr-${{ github.ref_name }}
+      cancel-in-progress: false
+    outputs:
+      dispatch_pr_number: ${{ steps.ensure_pr.outputs.dispatch_pr_number }}
+    steps:
+      - name: Checkout Branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Ensure Pull Request Exists
+        id: ensure_pr
+        env:
+          GH_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          USING_PAT: ${{ secrets.HUB_AUTOMATION_PAT != '' }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          echo "dispatch_pr_number=" >> "$GITHUB_OUTPUT"
+          EXISTING="$(gh pr list -R "${{ github.repository }}" --head "$BRANCH" --state open --json number --jq '.[0].number // ""')"
+          if [ -n "$EXISTING" ]; then
+            echo "PR #$EXISTING already open for branch $BRANCH; pull_request trigger handles review & merge."
+            exit 0
+          fi
+
+          TITLE="$(git log -1 --format=%s)"
+          BODY="Automated Pull Request opened on branch push (\`$BRANCH\`). GitHub Actions will verify, ARB-review, approve, squash-merge into \`main\`, and publish GitHub Pages."
+          PR_URL="$(gh pr create -R "${{ github.repository }}" --base main --head "$BRANCH" --title "$TITLE" --body "$BODY")"
+          PR_NUM="$(echo "$PR_URL" | grep -oE '[0-9]+$')"
+          echo "🚀 Opened PR #$PR_NUM: $PR_URL"
+
+          if [ "$USING_PAT" != "true" ] && [ -n "$PR_NUM" ]; then
+            echo "dispatch_pr_number=$PR_NUM" >> "$GITHUB_OUTPUT"
+          fi
+
+  verify-and-review:
+    name: Verify, ARB Review, Approve & Squash-Merge
+    needs: [auto-open-pr]
+    if: >-
+      always() &&
+      vars.PAUSE_PR_AGENT != 'true' &&
+      (
+        github.event_name == 'pull_request' ||
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'push' && needs.auto-open-pr.result == 'success' && needs.auto-open-pr.outputs.dispatch_pr_number != '')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: pr-agent-${{ github.event.pull_request.number || inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number || github.ref }}
+      cancel-in-progress: true
+    outputs:
+      merged: ${{ steps.arb_review.outputs.merged }}
+      verdict: ${{ steps.arb_review.outputs.verdict }}
+    steps:
+      - name: Checkout Pull Request
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && '' || format('refs/pull/{0}/merge', inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number) }}
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        run: npm ci --registry https://registry.npmjs.org
+
+      - name: Load Sanitization Denylist Secret (if configured)
+        env:
+          SANITIZE_LOCAL_DENYLIST: ${{ secrets.SANITIZE_LOCAL_DENYLIST }}
+        run: |
+          if [ -n "$SANITIZE_LOCAL_DENYLIST" ]; then
+            printf '%s\n' "$SANITIZE_LOCAL_DENYLIST" > .sanitize-local.txt
+          fi
+
+      - name: Run Deterministic Verification Suite (`npm run verify`)
+        run: npm run verify
+
+      - name: Run Governance & Agent Self-Tests (`npm run check:daemon`)
+        run: npm run check:daemon
+
+      - name: Clean Ephemeral Denylist
+        if: always()
+        run: rm -f .sanitize-local.txt
+
+      - name: Run ARB Agent Review, Official Approval & Auto-Merge
+        id: arb_review
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT }}
+          ARB_MODELS_MODEL: ${{ vars.ARB_MODELS_MODEL || 'openai/gpt-4.1' }}
+        run: node scripts/pr-agent-review.mjs
+
+  deploy-pages:
+    name: Publish Merged `main` to GitHub Pages
+    needs: verify-and-review
+    if: needs.verify-and-review.outputs.merged == 'true' && vars.PAUSE_DEPLOY != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: gh-pages-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout Merged `main`
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        run: npm ci --registry https://registry.npmjs.org
+
+      - name: Load Sanitization Denylist Secret (if configured)
+        env:
+          SANITIZE_LOCAL_DENYLIST: ${{ secrets.SANITIZE_LOCAL_DENYLIST }}
+        run: |
+          if [ -n "$SANITIZE_LOCAL_DENYLIST" ]; then
+            printf '%s\n' "$SANITIZE_LOCAL_DENYLIST" > .sanitize-local.txt
+          fi
+
+      - name: Build & Publish Static Site to `gh-pages`
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VITEPRESS_BASE: ${{ endsWith(github.repository, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
+        run: node scripts/deploy-gh-pages.mjs
+
+      - name: Clean Ephemeral Denylist
+        if: always()
+        run: rm -f .sanitize-local.txt

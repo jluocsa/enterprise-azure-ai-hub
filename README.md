@@ -105,6 +105,8 @@ enterprise-azure-ai-hub/
 │  ├─ build-intro-video.mjs              # Deterministic 1080p studio video, neural VO, ambient score & VTT builder
 │  ├─ check-links.py                     # Deterministic HTML route, download & anchor integrity gate
 │  ├─ check-sanitized.mjs                # Automated confidentiality, GUID, email & lockfile gate
+│  ├─ pr-agent-review.mjs                # Automated PR ARB reviewer, github-actions[bot] approver & squash-merger
+│  ├─ ship-pr.mjs / auto-pr-hook.mjs     # Zero-step git pre-push PR redirect & `npm run ship` helper
 │  ├─ deploy-gh-pages.mjs                # Runs verify suite & publishes static build to gh-pages
 │  └─ run-python.mjs                     # Cross-platform Python 3 resolver (UTF-8 safe on Windows)
 ├─ action.yml                            # Reusable GitHub Action wrapping all 4 Python MIT release gates
