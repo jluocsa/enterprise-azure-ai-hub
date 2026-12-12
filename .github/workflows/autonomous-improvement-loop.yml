@@ -15,9 +15,6 @@ name: Autonomous Improvement & Auto-Approve Agent
 on:
   schedule:
     - cron: '*/30 * * * *'
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -47,9 +44,7 @@ concurrency:
 jobs:
   continuous-agent-cycle:
     name: Dual-Agent Improve, ARB Auto-Approve & Merge (GitHub Cloud)
-    if: >-
-      vars.PAUSE_AUTO_IMPROVE != 'true' &&
-      (github.event_name != 'pull_request' || startsWith(github.head_ref, 'improve/auto-'))
+    if: vars.PAUSE_AUTO_IMPROVE != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
