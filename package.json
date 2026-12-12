@@ -19,7 +19,7 @@
     "prepare": "node scripts/install-hooks.mjs",
     "ship": "node scripts/ship-pr.mjs",
     "verify": "npm run check:sanitized && npm run check:kits && npm run check:studio && npm run docs:build && npm run check:links && npm run check:apim",
-    "check:pr-agent": "node scripts/pr-agent-review.mjs --self-test && node scripts/ship-pr.mjs --self-test && node scripts/auto-pr-hook.mjs --self-test",
+    "check:pr-agent": "node scripts/pr-agent-review.mjs --self-test && node scripts/pr-auto-fix.mjs --self-test && node scripts/ship-pr.mjs --self-test && node scripts/auto-pr-hook.mjs --self-test",
     "check:daemon": "node scripts/run-python.mjs --self-test && node scripts/auto-improve-daemon.mjs --self-test && node scripts/auto-improve-service.mjs --self-test && npm run check:pr-agent",
     "agent:watch": "node scripts/auto-improve-daemon.mjs --watch",
     "agent:once": "node scripts/auto-improve-daemon.mjs --once",

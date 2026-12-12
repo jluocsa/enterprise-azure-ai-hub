@@ -107,6 +107,7 @@ enterprise-azure-ai-hub/
 │  ├─ check-links.py                     # Deterministic HTML route, download & anchor integrity gate
 │  ├─ check-sanitized.mjs                # Automated confidentiality, GUID, email & lockfile gate
 │  ├─ pr-agent-review.mjs                # Automated PR ARB reviewer, github-actions[bot] approver & squash-merger
+│  ├─ pr-auto-fix.mjs                    # Bounded docs/** PR auto-fix pilot (max 2 attempts, hard-stops on leaks/governance)
 │  ├─ ship-pr.mjs / auto-pr-hook.mjs     # Zero-step git pre-push PR redirect & `npm run ship` helper
 │  ├─ deploy-gh-pages.mjs                # Runs verify suite & publishes static build to gh-pages
 │  └─ run-python.mjs                     # Cross-platform Python 3 resolver (UTF-8 safe on Windows)
