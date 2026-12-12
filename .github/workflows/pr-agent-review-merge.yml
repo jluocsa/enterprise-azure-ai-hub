@@ -1,13 +1,17 @@
 name: PR Verify, ARB Review, Approve & Auto-Merge
 
-# Automated Architecture Review Board (ARB) gate for every Pull Request into `main`:
-#   1. On feature-branch pushes (even from GitHub Web UI), auto-opens a PR if none exists yet.
-#   2. Runs the full deterministic verification suite (`npm run verify` + `npm run check:daemon`).
-#   3. Evaluates the diff using `hub-arb-reviewer` (Copilot CLI via `HUB_AUTOMATION_PAT` if set,
-#      otherwise zero-PAT GitHub Models REST API via built-in `GITHUB_TOKEN` with `models: read`).
-#   4. Posts an official `APPROVED` (or `CHANGES REQUESTED`) review as `github-actions[bot]`.
-#   5. Squash-merges eligible same-repo non-draft owner PRs (preserving `Co-authored-by:` trailers;
-#      skip with Draft PR or `no-automerge` label) and immediately publishes `gh-pages`.
+# Hardened, privilege-separated Architecture Review Board (ARB) pipeline for every PR into `main`:
+#   1. `auto-open-pr`: On feature-branch pushes (e.g., GitHub Web UI), opens a PR if none exists.
+#   2. `check-eligibility`: Runs read-only on trusted `main` BEFORE any candidate checkout; resolves
+#      immutable `head_sha` and strictly separates untrusted fork PRs from owner same-repo PRs.
+#   3. `verify-fork-readonly`: Runs `npm run verify` for external fork PRs with `contents: read`
+#      and zero secrets or write tokens.
+#   4. `verify-and-review`: Runs ONLY for trusted same-repo owner PRs; verifies the pinned `head_sha`
+#      merged with `origin/<base_ref>`, runs non-truncated chunked ARB review (loading trusted reviewer
+#      and rubric from `main` once present), posts official `APPROVED` review as `github-actions[bot]`,
+#      and squash-merges atomically with `--match-head-commit <head_sha>`.
+#   5. `deploy-pages`: Publishes merged `main` to `gh-pages` and explicitly triggers GitHub Pages builds
+#      when pushing via `GITHUB_TOKEN`.
 #
 # Quick Pause / Resume:
 #   gh variable set PAUSE_PR_AGENT --body true  -R jluocsa/enterprise-azure-ai-hub
@@ -29,10 +33,7 @@ on:
         required: true
         type: number
 
-permissions:
-  contents: write
-  pull-requests: write
-  models: read
+permissions: {}
 
 jobs:
   auto-open-pr:
@@ -40,6 +41,9 @@ jobs:
     if: github.event_name == 'push' && vars.PAUSE_PR_AGENT != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
     concurrency:
       group: auto-open-pr-${{ github.ref_name }}
       cancel-in-progress: false
@@ -50,6 +54,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          persist-credentials: false
 
       - name: Ensure Pull Request Exists
         id: ensure_pr
@@ -75,8 +80,8 @@ jobs:
             echo "dispatch_pr_number=$PR_NUM" >> "$GITHUB_OUTPUT"
           fi
 
-  verify-and-review:
-    name: Verify, ARB Review, Approve & Squash-Merge
+  check-eligibility:
+    name: Resolve PR Eligibility & Immutable Head SHA (Trusted Base)
     needs: [auto-open-pr]
     if: >-
       always() &&
@@ -87,19 +92,138 @@ jobs:
         (github.event_name == 'push' && needs.auto-open-pr.result == 'success' && needs.auto-open-pr.outputs.dispatch_pr_number != '')
       )
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.gate.outputs.pr_number }}
+      is_open: ${{ steps.gate.outputs.is_open }}
+      is_same_repo: ${{ steps.gate.outputs.is_same_repo }}
+      eligible_privileged: ${{ steps.gate.outputs.eligible_privileged }}
+      head_sha: ${{ steps.gate.outputs.head_sha }}
+      head_ref: ${{ steps.gate.outputs.head_ref }}
+      base_ref: ${{ steps.gate.outputs.base_ref }}
+    steps:
+      - name: Inspect PR Metadata Without Executing Candidate Code
+        id: gate
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          if [ -z "$PR_NUMBER" ]; then
+            echo "Could not resolve PR number."
+            exit 1
+          fi
+          META="$(gh pr view "$PR_NUMBER" -R "$REPO_SLUG" --json number,state,headRefOid,headRefName,baseRefName,author,headRepository,headRepositoryOwner)"
+          BASE_OWNER="$(echo "$REPO_SLUG" | cut -d/ -f1 | tr '[:upper:]' '[:lower:]')"
+          BASE_REPO="$(echo "$REPO_SLUG" | cut -d/ -f2 | tr '[:upper:]' '[:lower:]')"
+          STATE="$(echo "$META" | jq -r '.state // ""' | tr '[:lower:]' '[:upper:]')"
+          HEAD_SHA="$(echo "$META" | jq -r '.headRefOid // ""')"
+          HEAD_REF="$(echo "$META" | jq -r '.headRefName // ""')"
+          BASE_REF="$(echo "$META" | jq -r '.baseRefName // "main"')"
+          HEAD_OWNER="$(echo "$META" | jq -r '.headRepositoryOwner.login // ""' | tr '[:upper:]' '[:lower:]')"
+          HEAD_REPO="$(echo "$META" | jq -r '.headRepository.name // ""' | tr '[:upper:]' '[:lower:]')"
+          AUTHOR="$(echo "$META" | jq -r '.author.login // ""' | tr '[:upper:]' '[:lower:]')"
+
+          IS_OPEN="false"
+          [ "$STATE" = "OPEN" ] && IS_OPEN="true"
+
+          IS_SAME_REPO="false"
+          if [ "$HEAD_OWNER" = "$BASE_OWNER" ] && [ "$HEAD_REPO" = "$BASE_REPO" ]; then
+            IS_SAME_REPO="true"
+          fi
+
+          IS_ALLOWED_AUTHOR="false"
+          if [ "$AUTHOR" = "$BASE_OWNER" ] || [ "$AUTHOR" = "github-actions" ] || [ "$AUTHOR" = "github-actions[bot]" ] || [ "$AUTHOR" = "app/github-actions" ]; then
+            IS_ALLOWED_AUTHOR="true"
+          fi
+
+          ELIGIBLE_PRIVILEGED="false"
+          if [ "$IS_OPEN" = "true" ] && [ "$IS_SAME_REPO" = "true" ] && [ "$IS_ALLOWED_AUTHOR" = "true" ] && [ -n "$HEAD_SHA" ]; then
+            ELIGIBLE_PRIVILEGED="true"
+          fi
+
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "is_open=$IS_OPEN" >> "$GITHUB_OUTPUT"
+          echo "is_same_repo=$IS_SAME_REPO" >> "$GITHUB_OUTPUT"
+          echo "eligible_privileged=$ELIGIBLE_PRIVILEGED" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          echo "head_ref=$HEAD_REF" >> "$GITHUB_OUTPUT"
+          echo "base_ref=$BASE_REF" >> "$GITHUB_OUTPUT"
+          echo "PR #$PR_NUMBER: open=$IS_OPEN same_repo=$IS_SAME_REPO allowed_author=$IS_ALLOWED_AUTHOR head_sha=$HEAD_SHA"
+
+  verify-fork-readonly:
+    name: Read-Only Verification (External Fork / Unprivileged PR)
+    needs: [check-eligibility]
+    if: needs.check-eligibility.outputs.is_open == 'true' && needs.check-eligibility.outputs.eligible_privileged != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Pinned Candidate Commit (Read-Only)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check-eligibility.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies & Verify (Zero Secrets)
+        run: |
+          npm ci --registry https://registry.npmjs.org
+          npm run verify
+
+  verify-and-review:
+    name: Verify, ARB Review, Approve & Squash-Merge
+    needs: [check-eligibility]
+    if: needs.check-eligibility.outputs.eligible_privileged == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      models: read
     concurrency:
-      group: pr-agent-${{ github.event.pull_request.number || inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number || github.ref }}
+      group: pr-agent-${{ needs.check-eligibility.outputs.pr_number }}
       cancel-in-progress: true
     outputs:
       merged: ${{ steps.arb_review.outputs.merged }}
       verdict: ${{ steps.arb_review.outputs.verdict }}
     steps:
-      - name: Checkout Pull Request
+      - name: Checkout Pinned Candidate Commit (`head_sha`)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request' && '' || format('refs/pull/{0}/merge', inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number) }}
+          ref: ${{ needs.check-eligibility.outputs.head_sha }}
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge Trusted Base Branch (`origin/<base_ref>`) for Exact Merge-Tree Verification
+        env:
+          BASE_REF: ${{ needs.check-eligibility.outputs.base_ref }}
+          EXPECTED_HEAD_SHA: ${{ needs.check-eligibility.outputs.head_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ACTUAL_HEAD="$(git rev-parse HEAD)"
+          if [ "$ACTUAL_HEAD" != "$EXPECTED_HEAD_SHA" ]; then
+            echo "Head SHA mismatch: expected $EXPECTED_HEAD_SHA, got $ACTUAL_HEAD"
+            exit 1
+          fi
+          git fetch origin "$BASE_REF"
+          git merge --no-edit "origin/$BASE_REF"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -133,22 +257,52 @@ jobs:
         if: always()
         run: rm -f .sanitize-local.txt
 
-      - name: Run ARB Agent Review, Official Approval & Auto-Merge
+      - name: Checkout Trusted Base Revision for Reviewer & Rubric
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check-eligibility.outputs.base_ref }}
+          path: .trusted-base
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run ARB Agent Review, Official Approval & Atomic Squash-Merge
         id: arb_review
         env:
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number || needs.auto-open-pr.outputs.dispatch_pr_number }}
+          PR_NUMBER: ${{ needs.check-eligibility.outputs.pr_number }}
+          EXPECTED_HEAD_SHA: ${{ needs.check-eligibility.outputs.head_sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COPILOT_GITHUB_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT }}
           ARB_MODELS_MODEL: ${{ vars.ARB_MODELS_MODEL || 'openai/gpt-4.1' }}
-        run: node scripts/pr-agent-review.mjs
+        run: |
+          # Prefer reviewer script & rubric from trusted base branch (outside candidate control);
+          # fall back to workspace only on initial bootstrap before main contains pr-agent-review.mjs.
+          if [ -f ".trusted-base/scripts/pr-agent-review.mjs" ]; then
+            REVIEW_SCRIPT=".trusted-base/scripts/pr-agent-review.mjs"
+            RUBRIC_DIR="$GITHUB_WORKSPACE/.trusted-base"
+          else
+            REVIEW_SCRIPT="scripts/pr-agent-review.mjs"
+            RUBRIC_DIR="$GITHUB_WORKSPACE"
+          fi
+          node "$REVIEW_SCRIPT" \
+            --pr "$PR_NUMBER" \
+            --expected-head "$EXPECTED_HEAD_SHA" \
+            --candidate-dir "$GITHUB_WORKSPACE" \
+            --rubric-dir "$RUBRIC_DIR"
+
+      - name: Clean Trusted Base Checkout
+        if: always()
+        run: rm -rf .trusted-base
 
   deploy-pages:
     name: Publish Merged `main` to GitHub Pages
-    needs: verify-and-review
+    needs: [verify-and-review]
     if: needs.verify-and-review.outputs.merged == 'true' && vars.PAUSE_DEPLOY != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: write
     concurrency:
       group: gh-pages-deploy
       cancel-in-progress: false
@@ -158,6 +312,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -181,11 +336,18 @@ jobs:
             printf '%s\n' "$SANITIZE_LOCAL_DENYLIST" > .sanitize-local.txt
           fi
 
-      - name: Build & Publish Static Site to `gh-pages`
+      - name: Build & Publish Static Site to `gh-pages` & Trigger Pages Build
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          USING_PAT: ${{ secrets.HUB_AUTOMATION_PAT != '' }}
+          PAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITEPRESS_BASE: ${{ endsWith(github.repository, '.github.io') && '/' || format('/{0}/', github.event.repository.name) }}
-        run: node scripts/deploy-gh-pages.mjs
+        run: |
+          node scripts/deploy-gh-pages.mjs
+          if [ "$USING_PAT" != "true" ]; then
+            # Commits pushed via GITHUB_TOKEN do not auto-trigger legacy Pages builds; request one explicitly via Pages API.
+            GH_TOKEN="$PAGES_TOKEN" gh api -X POST "repos/${{ github.repository }}/pages/builds"
+          fi
 
       - name: Clean Ephemeral Denylist
         if: always()

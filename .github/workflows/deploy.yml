@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: gh-pages-deploy
@@ -47,8 +48,14 @@ jobs:
       - name: Clean Ephemeral Denylist
         if: always()
         run: rm -f .sanitize-local.txt
-      - name: Publish Static Build to gh-pages
+      - name: Publish Static Build to gh-pages & Trigger GitHub Pages Build
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/deploy-gh-pages.mjs
+          GH_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT || secrets.GITHUB_TOKEN }}
+          USING_PAT: ${{ secrets.HUB_AUTOMATION_PAT != '' }}
+          PAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node scripts/deploy-gh-pages.mjs
+          if [ "$USING_PAT" != "true" ]; then
+            GH_TOKEN="$PAGES_TOKEN" gh api -X POST "repos/${{ github.repository }}/pages/builds"
+          fi

@@ -184,14 +184,38 @@ function runLocalFallbackReviewAndMerge(prNumber, branch) {
   const repoSlug = resolveRepoSlug()
   hookLog(`Running local fallback verify + ARB review + squash-merge + Pages deploy for PR #${prNumber} (${branch})...`)
 
+  const prMetaRes = runCmd(
+    'gh',
+    ['pr', 'view', String(prNumber), '-R', repoSlug, '--json', 'state,headRefOid,baseRefName'],
+    { allowFail: true }
+  )
+  if (prMetaRes.status !== 0 || !prMetaRes.stdout.trim()) {
+    hookLog(`Could not read PR #${prNumber} metadata for local fallback.`)
+    return
+  }
+  const prMeta = JSON.parse(prMetaRes.stdout)
+  if (String(prMeta.state || '').toUpperCase() !== 'OPEN' || !prMeta.headRefOid) {
+    hookLog(`PR #${prNumber} is ${prMeta.state} or missing headRefOid; aborting fallback.`)
+    return
+  }
+
+  const headSha = String(prMeta.headRefOid).trim()
+  const baseRef = String(prMeta.baseRefName || 'main').trim()
   const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-fallback-'))
   const wtDir = path.join(tmpBase, 'wt')
   const wtModules = path.join(wtDir, 'node_modules')
   const rootModules = path.join(ROOT, 'node_modules')
 
   try {
-    runCmd('git', ['fetch', 'origin', 'main', branch], { allowFail: true })
-    runCmd('git', ['worktree', 'add', '--detach', wtDir, `origin/${branch}`])
+    runCmd('git', ['fetch', 'origin', baseRef, branch], { allowFail: true })
+    // Pin the exact immutable PR head SHA and merge origin/<baseRef> so verification and ARB review audit the real merge candidate.
+    runCmd('git', ['worktree', 'add', '--detach', wtDir, headSha])
+    const mergeBase = runCmd('git', ['merge', '--no-edit', `origin/${baseRef}`], { cwd: wtDir, allowFail: true })
+    if (mergeBase.status !== 0) {
+      runCmd('git', ['merge', '--abort'], { cwd: wtDir, allowFail: true })
+      hookLog(`Local fallback aborted: PR #${prNumber} @ ${headSha.slice(0, 12)} has a merge conflict with origin/${baseRef}.`)
+      return
+    }
     if (fs.existsSync(rootModules) && !fs.existsSync(wtModules)) {
       fs.symlinkSync(rootModules, wtModules, process.platform === 'win32' ? 'junction' : 'dir')
     }
@@ -209,7 +233,7 @@ function runLocalFallbackReviewAndMerge(prNumber, branch) {
       shell: process.platform === 'win32',
     })
     if (verifyRes.status !== 0) {
-      hookLog(`Local fallback verify FAILED for PR #${prNumber}: ${(verifyRes.stderr || verifyRes.stdout || '').slice(-500)}`)
+      hookLog(`Local fallback verify FAILED for PR #${prNumber} @ ${headSha.slice(0, 12)}: ${(verifyRes.stderr || verifyRes.stdout || '').slice(-500)}`)
       return
     }
     const daemonRes = spawnSync(npmCmd, ['run', 'check:daemon'], {
@@ -220,16 +244,31 @@ function runLocalFallbackReviewAndMerge(prNumber, branch) {
       shell: process.platform === 'win32',
     })
     if (daemonRes.status !== 0) {
-      hookLog(`Local fallback check:daemon FAILED for PR #${prNumber}: ${(daemonRes.stderr || daemonRes.stdout || '').slice(-500)}`)
+      hookLog(`Local fallback check:daemon FAILED for PR #${prNumber} @ ${headSha.slice(0, 12)}: ${(daemonRes.stderr || daemonRes.stdout || '').slice(-500)}`)
       return
     }
 
-    const reviewRes = runCmd(process.execPath, [path.join(wtDir, 'scripts', 'pr-agent-review.mjs'), '--pr', String(prNumber)], {
-      cwd: wtDir,
-      env: { ...process.env, GITHUB_REPOSITORY: repoSlug, BYPASS_PR_HOOK: '1' },
-      timeout: 360000,
-      allowFail: true,
-    })
+    // Bind ARB review and merge atomically to the exact verified headSha and merged worktree.
+    const reviewRes = runCmd(
+      process.execPath,
+      [
+        path.join(wtDir, 'scripts', 'pr-agent-review.mjs'),
+        '--pr',
+        String(prNumber),
+        '--expected-head',
+        headSha,
+        '--candidate-dir',
+        wtDir,
+        '--rubric-dir',
+        wtDir,
+      ],
+      {
+        cwd: wtDir,
+        env: { ...process.env, GITHUB_REPOSITORY: repoSlug, BYPASS_PR_HOOK: '1' },
+        timeout: 600000,
+        allowFail: true,
+      }
+    )
     hookLog(`Local pr-agent-review exit=${reviewRes.status}: ${(reviewRes.stdout || reviewRes.stderr || '').trim().slice(-400)}`)
     if (reviewRes.status !== 0) return
 
