@@ -333,9 +333,12 @@ const deliveryWeeks = [
       <div class="hh-hero-bg" aria-hidden="true"></div>
       <div class="ms-container hh-hero-grid">
         <div class="hh-hero-copy">
-          <div class="ms-eyebrow">
-            <span class="ms-eyebrow-dot"></span>
-            <span>MICROSOFT FOUNDRY &amp; AZURE AI &middot; FIELD ARCHITECTURE HUB</span>
+          <div class="ms-eyebrow-row">
+            <div class="ms-eyebrow">
+              <span class="ms-eyebrow-dot"></span>
+              <span>MICROSOFT FOUNDRY &amp; AZURE AI &middot; FIELD ARCHITECTURE HUB</span>
+            </div>
+            <span class="ms-eyebrow-oss">OPEN-SOURCE &middot; COMMUNITY</span>
           </div>
 
           <h1 class="hh-title">
@@ -346,7 +349,7 @@ const deliveryWeeks = [
           <p class="hh-lead">
             Enterprise AI initiatives rarely stall on a prototype—they stall at production scale when
             <strong>capacity spikes, gateway throttling, regional sovereignty, and agent safety collide</strong>.
-            This governed factory converts proven <strong>Customer-Zero</strong> breakthroughs into
+            This open-source, community-governed factory converts sanitized <strong>Customer-Zero</strong> breakthroughs into
             <strong>5 full-stack playbooks, interactive sizing studios, and executable MIT release gates</strong>.
           </p>
 

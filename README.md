@@ -7,6 +7,7 @@
 # Enterprise Azure AI — Solution Industrialization Hub
 
 [![Live Hub](https://img.shields.io/badge/Live_Hub-jluocsa.github.io-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)](https://jluocsa.github.io/enterprise-azure-ai-hub/)
+[![Open Source](https://img.shields.io/badge/Open--Source-Community_Hub-059669?style=for-the-badge)](./LICENSE)
 [![Playbooks](https://img.shields.io/badge/Playbooks-5_Live_(39_Chapters)-0F766E?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/)
 [![Decision Studio](https://img.shields.io/badge/Decision_Studio-6_Interactive_Tools-7C3AED?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/)
 [![MIT Kits & Gates](https://img.shields.io/badge/MIT_Kits-7_Kits_%C2%B7_64_Gates-D97706?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits)
@@ -23,16 +24,16 @@
 >
 > **Follow updates without commit noise:** Click **Star** to bookmark and **Watch &rarr; Custom &rarr; Releases** at the top right of GitHub to get notified only when new playbooks, model-wave verifications, Decision Studio tools, or MIT release gates ship.
 >
-> **Which hub should you use?** This repository (**`enterprise-azure-ai-hub` v2.0**) is the **Flagship Full-Stack Workbench** (5 live playbooks across 39 chapters, 6-tool Decision Studio, 7 MIT kits &amp; 64 release gates). If you only need a lightweight single-track **Prompt Caching &amp; PTU Cutover Guide + ADR Pilot**, see our focused companion repo: [**`jluocsa/azure-ai-playbooks`**](https://github.com/jluocsa/azure-ai-playbooks) ([Live Site](https://jluocsa.github.io/azure-ai-playbooks/)).
+> **Which hub should you use?** This repository (**`enterprise-azure-ai-hub` v2.0**) is the **Open-Source Community Solution Industrialization Hub** (5-stage CoE operating model, multi-author governance, 5 live playbooks across 39 chapters, 6-tool Decision Studio, 7 MIT kits &amp; 64 release gates). Looking for the **Companion Trilogy** (cutting-edge `GPT-6.2` Reference Topologies &amp; CSA Workbench, standalone Inference Economics &amp; ADRs, or deployable APIM Multi-Model Routing Bicep)? Visit [**`jluocsa/enterprise-ai-frontier-studio`**](https://github.com/jluocsa/enterprise-ai-frontier-studio) ([Live Site](https://jluocsa.github.io/enterprise-ai-frontier-studio/)).
 
-A governed, multi-author architecture hub and interactive engineering workbench that converts **Customer-Zero** Microsoft Foundry and Azure AI production engagements into **5 full-stack reference playbooks (PTU/Caching, APIM AI Gateway, Multi-Region BCP, Sandboxed Agentic RAG & Fabric/Purview/Cosmos AI Data Strategy), a 6-tool interactive Decision Studio, 3-week delivery scopes, and 7 executable MIT release gates**.
+An **open-source**, governed, multi-author architecture hub and interactive engineering workbench that converts sanitized **Customer-Zero** Microsoft Foundry and Azure AI production engagements into **5 full-stack reference playbooks (PTU/Caching, APIM AI Gateway, Multi-Region BCP, Sandboxed Agentic RAG & Fabric/Purview/Cosmos AI Data Strategy), a 6-tool interactive Decision Studio, 3-week delivery scopes, and 7 executable MIT release gates**.
 
 Built with [VitePress](https://vitepress.dev/), styled with an executive Fluent 2 / Azure Architecture Center design system (adaptive Light & Dark mode), and enforced by an automated confidentiality sanitization gate (`scripts/check-sanitized.mjs`), zero-dependency CLI verification kits (`docs/public/kits/`), and print-ready Markdown white papers (`@media print`).
 
-## CSA Forum Full-Stack Walkthrough Film (5:45 · 1080p HD with Studio Voiceover)
+## Full-Stack Architecture Walkthrough Film (5:45 · 1080p HD with Studio Voiceover)
 
-<a href="https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video" title="Watch the 5:45 CSA Forum Full-Stack Studio Film with Voiceover & Synchronized Captions">
-  <img src="./docs/public/video/readme-video-card.png" alt="Watch the 5:45 CSA Forum Full-Stack Studio Film (1080p HD with Voiceover, Score & Synchronized Captions)" width="100%" />
+<a href="https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video" title="Watch the 5:45 Full-Stack Architecture Walkthrough Film with Voiceover & Synchronized Captions">
+  <img src="./docs/public/video/readme-video-card.png" alt="Watch the 5:45 Full-Stack Architecture Walkthrough Film (1080p HD with Voiceover, Score & Synchronized Captions)" width="100%" />
 </a>
 
 > **▶ Watch Online with Sound:** [**Open Interactive Hub Cinema Player (Voiceover + Captions)**](https://jluocsa.github.io/enterprise-azure-ai-hub/#csa-forum-video) &middot; [**Stream / Download 1080p MP4 (PowerPoint & Teams)**](https://jluocsa.github.io/enterprise-azure-ai-hub/video/enterprise-azure-ai-hub-csa-forum-intro.mp4) &middot; [**Stream 1080p WebM (VS Code & Browsers)**](https://jluocsa.github.io/enterprise-azure-ai-hub/video/enterprise-azure-ai-hub-csa-forum-intro.webm)
