@@ -108,7 +108,7 @@ enterprise-azure-ai-hub/
 │  └─ public/
 │     ├─ favicon.svg / og-card.png       # Custom brand identity & OpenGraph social card
 │     ├─ kits/                           # 7 runnable Python, APIM XML & KQL release-gate kits
-│     └─ video/                          # 1080p CSA Forum studio intro MP4, WebM, poster PNG & WebVTT
+│     └─ video/                          # 1080p full-stack studio walkthrough MP4, WebM, poster PNG & WebVTT
 ├─ scripts/
 │  ├─ auto-improve-daemon.mjs            # Continuous self-recursive dual-agent engine & memory ledger
 │  ├─ auto-improve-service.mjs           # Cross-platform background service & OS watchdog (Win/macOS/Linux)

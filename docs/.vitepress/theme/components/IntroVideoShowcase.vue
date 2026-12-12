@@ -101,13 +101,12 @@ defineExpose({ playFromStart })
               <span class="ivs-rec-dot" aria-hidden="true"></span>
               <span>STUDIO BRIEFING &middot; FULL-STACK EDITION (5:45 &middot; 1080p HD &middot; STUDIO VOICEOVER + SCORE)</span>
             </span>
-            <h2 class="ivs-title">Executive &amp; CSA Forum Full-Stack Walkthrough Film</h2>
+            <h2 class="ivs-title">Executive &amp; Field Architecture Full-Stack Walkthrough Film</h2>
             <p class="ivs-sub">
-              5:45, 11-chapter walkthrough of all 51 published hub pages&mdash;from GPT-5.6/6/6.1 cutover risks through all
-              5 Customer-Zero playbooks (39 chapters: Prompt Caching &amp; PTU, APIM AI Gateway, Multi-Region BCP, Sandboxed
-              Agentic RAG &amp; Evals, and AI Data Strategy with Fabric IQ, Purview DSPM &amp; Cosmos Hybrid), the Regulated
-              Ethical-Wall Profile, 6-tool Decision Studio, 2 printable white papers, 7 MIT kits, 64 cutover gates, 4 companion
-              OSS repos, and the 5-stage factory, 3-week sprint &amp; 24/7 dual-agent loop.
+              An 11-chapter tour across all 5 Customer-Zero playbooks&mdash;Prompt Caching &amp; PTU, APIM AI Gateway,
+              Multi-Region BCP, Sandboxed Agentic RAG &amp; Evals, and Fabric/Purview/Cosmos AI Data Strategy&mdash;plus the
+              Regulated Ethical-Wall Profile. See how the 6-tool Decision Studio, 7 MIT release kits, 64 cutover gates, and
+              3-week delivery sprint turn flagship production wins into repeatable 1:N architectures.
             </p>
           </div>
 
