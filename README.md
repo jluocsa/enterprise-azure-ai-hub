@@ -7,6 +7,7 @@
 # Enterprise Azure AI — Solution Industrialization Hub
 
 [![Live Hub](https://img.shields.io/badge/Live_Hub-jluocsa.github.io-0078D4?style=for-the-badge&logo=microsoftazure&logoColor=white)](https://jluocsa.github.io/enterprise-azure-ai-hub/)
+[![Status: Experimenting](https://img.shields.io/badge/Status-Experimenting-F59E0B?style=for-the-badge)](./.github/workflows/pr-agent-review-merge.yml)
 [![Open Source](https://img.shields.io/badge/Open--Source-Community_Hub-059669?style=for-the-badge)](./LICENSE)
 [![Playbooks](https://img.shields.io/badge/Playbooks-5_Live_(39_Chapters)-0F766E?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/)
 [![Decision Studio](https://img.shields.io/badge/Decision_Studio-6_Interactive_Tools-7C3AED?style=for-the-badge)](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/)
@@ -19,6 +20,14 @@
 [![License: MIT & CC BY 4.0](https://img.shields.io/badge/License-MIT_%2F_CC_BY_4.0-1D4ED8?style=flat-square)](./LICENSE)
 
 </div>
+
+> [!NOTE]
+> **Experimenting / Pilot Status:** This repository is actively **experimenting** with autonomous governance workflows—including automated PR ARB review/approval/merge (`hub-arb-reviewer`), bounded `docs/**` auto-fix (`hub-pr-fixer`), and continuous dual-agent improvement loops. Content, workflows, and structure may evolve rapidly.
+>
+> For the curated, latest **`GPT-6.2`** reference suite (**Companion Trilogy**), see:
+> - **Architecture Workbench:** [**`jluocsa/enterprise-ai-frontier-studio`**](https://github.com/jluocsa/enterprise-ai-frontier-studio) ([Live](https://jluocsa.github.io/enterprise-ai-frontier-studio/))
+> - **Inference Economics &amp; ADRs:** [**`jluocsa/azure-llm-inference-economics`**](https://github.com/jluocsa/azure-llm-inference-economics) ([Live](https://jluocsa.github.io/azure-llm-inference-economics/))
+> - **Deployable APIM Routing Lab:** [**`jluocsa/heterogeneous-model-routing`**](https://github.com/jluocsa/heterogeneous-model-routing) ([Live](https://jluocsa.github.io/heterogeneous-model-routing/))
 
 > **Quick Start:** [**Explore Live Hub**](https://jluocsa.github.io/enterprise-azure-ai-hub/) &middot; [**5 Playbooks Catalog**](https://jluocsa.github.io/enterprise-azure-ai-hub/playbooks/) &middot; [**6-Tool Decision Studio**](https://jluocsa.github.io/enterprise-azure-ai-hub/studio/) &middot; [**7 MIT Kits**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/engineering-kits) &middot; [**64 PR Checklists**](https://jluocsa.github.io/enterprise-azure-ai-hub/papers/migration-readiness-checklist) &middot; [**Discussions & Q&A**](https://github.com/jluocsa/enterprise-azure-ai-hub/discussions) &middot; [**Releases**](./CHANGELOG.md)
 >
