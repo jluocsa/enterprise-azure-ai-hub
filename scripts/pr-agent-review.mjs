@@ -25,7 +25,7 @@ const SELF = path.resolve(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(path.dirname(SELF), '..')
 const DEFAULT_MODELS = ['openai/gpt-4.1', 'openai/gpt-4.1-mini', 'openai/gpt-4o-mini']
 const MODELS_ENDPOINT = process.env.GITHUB_MODELS_ENDPOINT || 'https://models.github.ai/inference/chat/completions'
-const DEFAULT_MAX_CHUNK_CHARS = 22000
+const DEFAULT_MAX_CHUNK_CHARS = 30000
 const MAX_REVIEW_CHUNKS = 8
 
 function setGitHubOutput(name, value) {
@@ -216,6 +216,17 @@ export function chunkDiffByFile(fullDiff, maxChunkChars = DEFAULT_MAX_CHUNK_CHAR
   return { chunks, truncated: false, oversizedReason: '' }
 }
 
+function formatFindingItem(f) {
+  if (typeof f === 'string') return f.trim()
+  if (f && typeof f === 'object') {
+    const parts = [f.severity, f.file || f.path || f.location, f.message || f.detail || f.issue || f.description]
+      .map(x => String(x || '').trim())
+      .filter(Boolean)
+    return parts.length > 0 ? parts.join(' — ') : JSON.stringify(f)
+  }
+  return String(f || '').trim()
+}
+
 export function mergeChunkVerdicts(verdicts) {
   if (!Array.isArray(verdicts) || verdicts.length === 0) {
     return {
@@ -228,39 +239,58 @@ export function mergeChunkVerdicts(verdicts) {
       findings: ['No review chunks produced a verdict.'],
     }
   }
-  if (verdicts.length === 1) return verdicts[0]
 
-  const allApproved = verdicts.every(v => v.verdict === 'APPROVE')
   const gateStatus = key => {
     const vals = verdicts.map(v => String(v[key] || 'UNKNOWN').toUpperCase())
     if (vals.includes('FAIL') || vals.includes('ERROR')) return 'FAIL'
     if (vals.every(v => v === 'PASS')) return 'PASS'
     return 'UNKNOWN'
   }
+
+  const g1 = gateStatus('gate1_sanitization')
+  const g2 = gateStatus('gate2_architecture')
+  const g3 = gateStatus('gate3_ip_safety')
+  const allGatesPassed = g1 === 'PASS' && g2 === 'PASS' && g3 === 'PASS'
+  const allVerdictsApproved = verdicts.every(v => String(v.verdict || '').toUpperCase() === 'APPROVE')
+  const allApproved = allVerdictsApproved && allGatesPassed
+
   const findings = []
   const seen = new Set()
   for (const v of verdicts) {
     for (const f of v.findings || []) {
-      const clean = String(f || '').trim()
+      const clean = formatFindingItem(f)
       if (clean && !seen.has(clean)) {
         seen.add(clean)
         findings.push(clean)
       }
     }
   }
+  if (allVerdictsApproved && !allGatesPassed) {
+    const msg = `Fail-closed gate guard: rejected APPROVE because mandatory gates were not all PASS (Gate1=${g1}, Gate2=${g2}, Gate3=${g3}).`
+    if (!seen.has(msg)) findings.push(msg)
+  }
+
   const minConf = Math.min(...verdicts.map(v => Number(v.confidence ?? 0)))
   const summary = allApproved
-    ? `All ${verdicts.length} bounded diff chunks passed ARB review. ${verdicts[verdicts.length - 1].summary}`
+    ? verdicts.length === 1
+      ? verdicts[0].summary
+      : `All ${verdicts.length} bounded diff chunks passed ARB review. ${verdicts[verdicts.length - 1].summary}`
     : verdicts
-        .filter(v => v.verdict !== 'APPROVE')
+        .filter(
+          v =>
+            String(v.verdict || '').toUpperCase() !== 'APPROVE' ||
+            String(v.gate1_sanitization || '').toUpperCase() !== 'PASS' ||
+            String(v.gate2_architecture || '').toUpperCase() !== 'PASS' ||
+            String(v.gate3_ip_safety || '').toUpperCase() !== 'PASS'
+        )
         .map(v => v.summary)
-        .join(' ')
+        .join(' ') || 'One or more mandatory ARB gates did not pass.'
 
   return {
     verdict: allApproved ? 'APPROVE' : 'REJECT',
-    gate1_sanitization: gateStatus('gate1_sanitization'),
-    gate2_architecture: gateStatus('gate2_architecture'),
-    gate3_ip_safety: gateStatus('gate3_ip_safety'),
+    gate1_sanitization: g1,
+    gate2_architecture: g2,
+    gate3_ip_safety: g3,
     confidence: Number.isFinite(minConf) ? minConf : 0,
     summary,
     findings,
@@ -465,13 +495,15 @@ export async function callGitHubModelsArb({ token, models, systemPrompt, userPro
   throw new Error(`GitHub Models ARB review failed across candidates (${errors.join(' | ')})`)
 }
 
-function runCopilotCliArb({ loader, token, userPrompt, workDir }) {
+function runCopilotCliArb({ loader, token, userPrompt, rubricDir }) {
+  // Always invoke Copilot CLI with `-C rubricDir` so `--agent hub-arb-reviewer` loads the trusted base
+  // agent definition rather than candidate-controlled `.github/agents/hub-arb-reviewer.agent.md`.
   const res = runCmd(
     process.execPath,
     [
       loader,
       '-C',
-      workDir,
+      rubricDir,
       '--agent',
       'hub-arb-reviewer',
       '--available-tools',
@@ -484,7 +516,7 @@ function runCopilotCliArb({ loader, token, userPrompt, workDir }) {
       userPrompt,
     ],
     {
-      cwd: workDir,
+      cwd: rubricDir,
       env: { ...process.env, GH_TOKEN: token, COPILOT_GITHUB_TOKEN: token },
       timeout: 300000,
       allowFail: true,
@@ -541,6 +573,7 @@ function parseCliArgs(argv) {
     checkEligibility: false,
     prNumber: process.env.PR_NUMBER || '',
     expectedHead: process.env.EXPECTED_HEAD_SHA || '',
+    expectedBaseSha: process.env.EXPECTED_BASE_SHA || '',
     candidateDir: process.env.CANDIDATE_WORKDIR || process.cwd(),
     rubricDir: process.env.TRUSTED_RUBRIC_DIR || ROOT,
   }
@@ -550,6 +583,7 @@ function parseCliArgs(argv) {
     else if (arg === '--check-eligibility') out.checkEligibility = true
     else if (arg === '--pr' && argv[i + 1]) out.prNumber = argv[++i]
     else if (arg === '--expected-head' && argv[i + 1]) out.expectedHead = argv[++i]
+    else if (arg === '--expected-base-sha' && argv[i + 1]) out.expectedBaseSha = argv[++i]
     else if (arg === '--candidate-dir' && argv[i + 1]) out.candidateDir = argv[++i]
     else if (arg === '--rubric-dir' && argv[i + 1]) out.rubricDir = argv[++i]
   }
@@ -643,7 +677,13 @@ async function runSelfTest() {
     throw new Error('Expected oversized diff to fail closed instead of silently truncating')
   }
 
-  // Chunk verdict aggregation must fail closed if any chunk rejects
+  // Chunk verdict aggregation must fail closed if any chunk OR any single-chunk gate is not PASS
+  const singleInconsistent = mergeChunkVerdicts([
+    { verdict: 'APPROVE', gate1_sanitization: 'PASS', gate2_architecture: 'UNKNOWN', gate3_ip_safety: 'PASS', confidence: 0.99, summary: 'Claimed approve.', findings: [{ severity: 'P1', message: 'Structured object finding' }] },
+  ])
+  if (singleInconsistent.verdict !== 'REJECT' || singleInconsistent.findings.some(f => f.includes('[object Object]'))) {
+    throw new Error(`Expected single-chunk gate guard to reject and format findings cleanly, got ${JSON.stringify(singleInconsistent)}`)
+  }
   const merged = mergeChunkVerdicts([
     { verdict: 'APPROVE', gate1_sanitization: 'PASS', gate2_architecture: 'PASS', gate3_ip_safety: 'PASS', confidence: 0.96, summary: 'Chunk 1 clean.', findings: [] },
     { verdict: 'REJECT', gate1_sanitization: 'FAIL', gate2_architecture: 'PASS', gate3_ip_safety: 'PASS', confidence: 0.92, summary: 'Chunk 2 defect.', findings: ['[P1] Bug'] },
@@ -745,10 +785,16 @@ async function main() {
   }
 
   const candidateDir = path.resolve(args.candidateDir)
+  const trustedRubricDir = path.resolve(args.rubricDir)
   const baseRef = pr.baseRefName || 'main'
   runCmd('git', ['fetch', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
 
-  // Verify the candidate tree being audited actually contains the verified head commit.
+  const verifiedBaseSha = (
+    args.expectedBaseSha ||
+    runCmd('git', ['rev-parse', `origin/${baseRef}`], { cwd: candidateDir }).stdout.trim()
+  ).trim()
+
+  // Verify the candidate merge tree actually contains BOTH the verified PR head and verified base revision.
   const containsHead = runCmd('git', ['merge-base', '--is-ancestor', verifiedHeadSha, 'HEAD'], {
     cwd: candidateDir,
     allowFail: true,
@@ -756,14 +802,21 @@ async function main() {
   if (containsHead.status !== 0) {
     throw new Error(`Candidate worktree HEAD does not contain verified PR head commit ${verifiedHeadSha}.`)
   }
+  const containsBase = runCmd('git', ['merge-base', '--is-ancestor', verifiedBaseSha, 'HEAD'], {
+    cwd: candidateDir,
+    allowFail: true,
+  })
+  if (containsBase.status !== 0) {
+    throw new Error(`Candidate worktree HEAD does not contain verified base commit ${verifiedBaseSha}.`)
+  }
 
-  const changedFiles = runCmd('git', ['diff', '--name-only', `origin/${baseRef}...HEAD`], { cwd: candidateDir })
+  const changedFiles = runCmd('git', ['diff', '--name-only', `${verifiedBaseSha}...HEAD`], { cwd: candidateDir })
     .stdout.split(/\r?\n/)
     .map(s => s.trim())
     .filter(Boolean)
 
   if (changedFiles.length === 0) {
-    console.log(`PR #${pr.number} has zero net file changes vs origin/${baseRef}; skipping review/merge.`)
+    console.log(`PR #${pr.number} has zero net file changes vs ${verifiedBaseSha.slice(0, 12)}; skipping review/merge.`)
     return
   }
 
@@ -796,13 +849,13 @@ async function main() {
     throw new Error(`Protected governance tamper blocked on PR #${pr.number}: ${protectedViolations.join('; ')}`)
   }
 
-  const diffStat = runCmd('git', ['--no-pager', 'diff', '--stat', `origin/${baseRef}...HEAD`], { cwd: candidateDir }).stdout.trim()
+  const diffStat = runCmd('git', ['--no-pager', 'diff', '--stat', `${verifiedBaseSha}...HEAD`], { cwd: candidateDir }).stdout.trim()
   const fullDiff = runCmd(
     'git',
     [
       '--no-pager',
       'diff',
-      `origin/${baseRef}...HEAD`,
+      `${verifiedBaseSha}...HEAD`,
       '--',
       '.',
       ':(exclude)package-lock.json',
@@ -869,9 +922,9 @@ async function main() {
 
     let rawReviewerOutput = ''
     if (selected.kind === 'copilot-cli') {
-      console.log(`Running ARB review chunk ${idx + 1}/${effectiveChunks.length} via Copilot CLI (hub-arb-reviewer)...`)
+      console.log(`Running ARB review chunk ${idx + 1}/${effectiveChunks.length} via Copilot CLI (trusted hub-arb-reviewer)...`)
       try {
-        const res = runCopilotCliArb({ loader: selected.loader, token: selected.token, userPrompt, workDir: candidateDir })
+        const res = runCopilotCliArb({ loader: selected.loader, token: selected.token, userPrompt, rubricDir: trustedRubricDir })
         rawReviewerOutput = res.content
         engineLabel = res.model
       } catch (err) {
@@ -902,25 +955,40 @@ async function main() {
   const verdict = mergeChunkVerdicts(chunkVerdicts)
   setGitHubOutput('verdict', verdict.verdict)
 
+  // Re-fetch latest PR metadata BEFORE posting approval or merging:
+  // re-evaluate eligibility (honoring mid-review `no-automerge` or Draft conversions) and verify immutable SHAs.
+  const latestPr = fetchPrMetadata(prNumber, repoSlug)
+  const latestEligibility = evaluatePrEligibility(latestPr, repoSlug)
   const reviewBody = buildReviewCommentBody({
     verdict,
     engine: engineLabel,
     headSha: verifiedHeadSha,
     chunksReviewed: effectiveChunks.length,
     protectedFiles,
-    isAutoImproveBranch: eligibility.isAutoImproveBranch,
-    eligibility,
+    isAutoImproveBranch: latestEligibility.isAutoImproveBranch,
+    eligibility: latestEligibility,
   })
   appendStepSummary(`### ARB Review for PR [#${pr.number}](${pr.url})\n\n${reviewBody}`)
 
   if (verdict.verdict !== 'APPROVE') {
-    if (eligibility.isAutoImproveBranch) {
+    if (latestEligibility.isAutoImproveBranch) {
       runCmd('gh', ['pr', 'comment', String(pr.number), '-R', repoSlug, '--body', reviewBody], { allowFail: true })
       runCmd('gh', ['pr', 'close', String(pr.number), '-R', repoSlug, '--delete-branch'], { allowFail: true })
     } else {
       const reqRes = runCmd(
         'gh',
-        ['pr', 'review', String(pr.number), '-R', repoSlug, '--request-changes', '--body', reviewBody],
+        [
+          'api',
+          `repos/${repoSlug}/pulls/${pr.number}/reviews`,
+          '-X',
+          'POST',
+          '-f',
+          `commit_id=${verifiedHeadSha}`,
+          '-f',
+          'event=REQUEST_CHANGES',
+          '-f',
+          `body=${reviewBody}`,
+        ],
         { allowFail: true }
       )
       if (reqRes.status !== 0) {
@@ -930,36 +998,66 @@ async function main() {
     throw new Error(`ARB reviewer rejected PR #${pr.number}: ${verdict.summary}`)
   }
 
-  // Re-verify immutable PR head SHA right before approving & merging to eliminate TOCTOU races.
-  const latestPr = fetchPrMetadata(prNumber, repoSlug)
+  if (String(latestPr.state || '').toUpperCase() !== 'OPEN') {
+    console.log(`PR #${pr.number} is now ${latestPr.state}; stopping before approval/merge.`)
+    return
+  }
   validateExpectedHeadSha(latestPr.headRefOid, verifiedHeadSha)
+  if (String(latestPr.baseRefName || 'main') !== baseRef) {
+    throw new Error(`PR #${pr.number} base branch changed during review (${baseRef} -> ${latestPr.baseRefName}); aborting approval and merge.`)
+  }
+  if (!latestEligibility.isSameRepo || !latestEligibility.isAllowedAuthor) {
+    throw new Error(`PR #${pr.number} failed post-review eligibility re-check: ${latestEligibility.reason}`)
+  }
 
-  if (latestPr.isDraft && eligibility.isAutoImproveBranch) {
+  // Verify base branch has not moved since verification so we never squash-merge an unverified base+head combination.
+  const currentRemoteBaseSha = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
+    .stdout.trim()
+    .split(/\s+/)[0]
+  if (currentRemoteBaseSha && currentRemoteBaseSha.toLowerCase() !== verifiedBaseSha.toLowerCase()) {
+    throw new Error(
+      `Base branch \`${baseRef}\` advanced during verification/review (${verifiedBaseSha.slice(0, 12)} -> ${currentRemoteBaseSha.slice(0, 12)}); re-run against latest \`${baseRef}\` before merging.`
+    )
+  }
+
+  if (latestPr.isDraft && latestEligibility.isAutoImproveBranch) {
     runCmd('gh', ['pr', 'ready', String(pr.number), '-R', repoSlug], { allowFail: true })
   }
 
-  if (eligibility.eligibleForApprove) {
+  if (latestEligibility.eligibleForApprove) {
+    // Commit-bound review API call: GitHub atomically verifies commit_id matches the PR head.
     const approveRes = runCmd(
       'gh',
-      ['pr', 'review', String(pr.number), '-R', repoSlug, '--approve', '--body', reviewBody],
+      [
+        'api',
+        `repos/${repoSlug}/pulls/${pr.number}/reviews`,
+        '-X',
+        'POST',
+        '-f',
+        `commit_id=${verifiedHeadSha}`,
+        '-f',
+        'event=APPROVE',
+        '-f',
+        `body=${reviewBody}`,
+      ],
       { allowFail: true }
     )
     if (approveRes.status === 0) {
-      console.log(`✅ Posted official APPROVED review on PR #${pr.number} @ ${verifiedHeadSha.slice(0, 12)}.`)
+      console.log(`✅ Posted commit-bound APPROVED review on PR #${pr.number} @ ${verifiedHeadSha.slice(0, 12)}.`)
     } else {
-      console.warn(`Could not post --approve (${(approveRes.stderr || '').trim().slice(0, 180)}); posting review comment.`)
+      console.warn(`Could not post commit-bound APPROVE (${(approveRes.stderr || '').trim().slice(0, 180)}); posting review comment.`)
       runCmd('gh', ['pr', 'comment', String(pr.number), '-R', repoSlug, '--body', reviewBody])
     }
   } else {
     runCmd('gh', ['pr', 'comment', String(pr.number), '-R', repoSlug, '--body', reviewBody])
   }
 
-  if (!eligibility.eligibleForAutoMerge) {
-    console.log(`Skipping auto-merge for PR #${pr.number}: ${eligibility.reason}`)
+  if (!latestEligibility.eligibleForAutoMerge) {
+    console.log(`Skipping auto-merge for PR #${pr.number}: ${latestEligibility.reason}`)
     return
   }
 
-  const commitMessages = runCmd('git', ['--no-pager', 'log', `origin/${baseRef}..HEAD`, '--format=%B'], {
+  const commitMessages = runCmd('git', ['--no-pager', 'log', `${verifiedBaseSha}..HEAD`, '--format=%B'], {
     cwd: candidateDir,
     allowFail: true,
   }).stdout

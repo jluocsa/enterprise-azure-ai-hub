@@ -95,6 +95,16 @@ export function parseArbVerdict(rawText) {
     const cleaned = candidate.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim()
     const parsed = JSON.parse(cleaned)
     const verdict = String(parsed.verdict || '').toUpperCase() === 'APPROVE' ? 'APPROVE' : 'REJECT'
+    const formatFinding = f => {
+      if (typeof f === 'string') return f
+      if (f && typeof f === 'object') {
+        const parts = [f.severity, f.file || f.path || f.location, f.message || f.detail || f.issue || f.description]
+          .map(x => String(x || '').trim())
+          .filter(Boolean)
+        return parts.length > 0 ? parts.join(' — ') : JSON.stringify(f)
+      }
+      return String(f)
+    }
     return {
       verdict,
       gate1_sanitization: String(parsed.gate1_sanitization || 'PASS'),
@@ -102,7 +112,7 @@ export function parseArbVerdict(rawText) {
       gate3_ip_safety: String(parsed.gate3_ip_safety || 'PASS'),
       confidence: Number(parsed.confidence ?? 0.9),
       summary: String(parsed.summary || 'Automated ARB review completed.'),
-      findings: Array.isArray(parsed.findings) ? parsed.findings.map(String) : [],
+      findings: Array.isArray(parsed.findings) ? parsed.findings.map(formatFinding) : [],
     }
   } catch (err) {
     return {
@@ -495,14 +505,27 @@ export async function reviewAndPromoteOpenPrs() {
     '--state',
     'open',
     '--json',
-    'number,title,headRefName,isDraft,url',
+    'number,title,headRefName,headRefOid,baseRefName,isDraft,url,author,headRepository,headRepositoryOwner',
   ])
+  const [baseOwner = '', baseRepo = ''] = REPO_SLUG.split('/')
+  const allowedAuthors = new Set([baseOwner.toLowerCase(), 'github-actions', 'github-actions[bot]', 'app/github-actions'])
   const openPrs = JSON.parse(listRes.stdout || '[]')
-    .filter(pr => String(pr.headRefName || '').startsWith('improve/auto-'))
+    .filter(pr => {
+      if (!String(pr.headRefName || '').startsWith('improve/auto-')) return false
+      const sameRepo =
+        String(pr.headRepositoryOwner?.login || '').toLowerCase() === baseOwner.toLowerCase() &&
+        String(pr.headRepository?.name || '').toLowerCase() === baseRepo.toLowerCase()
+      const allowedAuthor = allowedAuthors.has(String(pr.author?.login || '').toLowerCase())
+      if (!sameRepo || !allowedAuthor) {
+        log(`Phase A: Skipping ineligible PR #${pr.number} (sameRepo=${sameRepo}, author=${pr.author?.login || 'unknown'}).`)
+        return false
+      }
+      return Boolean(pr.headRefOid)
+    })
     .sort((a, b) => a.number - b.number)
 
   if (openPrs.length === 0) {
-    log('Phase A: 0 open improve/auto-* PRs awaiting review.')
+    log('Phase A: 0 open eligible improve/auto-* PRs awaiting review.')
     return 0
   }
 
@@ -510,34 +533,29 @@ export async function reviewAndPromoteOpenPrs() {
   const ghToken = resolveGhToken()
 
   for (const pr of openPrs) {
-    log(`Phase A: Reviewing PR #${pr.number} (${pr.headRefName}) — "${pr.title}"`)
+    const pinnedHeadSha = String(pr.headRefOid).trim()
+    const baseRef = String(pr.baseRefName || 'main').trim()
+    log(`Phase A: Reviewing PR #${pr.number} (${pr.headRefName} @ ${pinnedHeadSha.slice(0, 12)}) — "${pr.title}"`)
     await withWorktree(
-      wtDir => ['-B', pr.headRefName, wtDir, `origin/${pr.headRefName}`],
+      wtDir => ['--detach', wtDir, pinnedHeadSha],
       async wtDir => {
-        // 1. Ensure PR cleanly merges latest origin/main
-        const mergeCheck = runCmd('git', ['merge', '--no-edit', 'origin/main'], {
+        const baseSha = runCmd('git', ['rev-parse', `origin/${baseRef}`], { cwd: wtDir }).stdout.trim()
+        // 1. Ensure pinned PR head cleanly merges exact verified baseSha
+        const mergeCheck = runCmd('git', ['merge', '--no-edit', baseSha], {
           cwd: wtDir,
           allowFail: true,
         })
         if (mergeCheck.status !== 0) {
           runCmd('git', ['merge', '--abort'], { cwd: wtDir, allowFail: true })
-          const msg = `❌ **Autonomous ARB Reviewer Agent — REJECTED (Merge Conflict with \`main\`)**\n\nClosing stale automated branch \`${pr.headRefName}\` so the next cycle starts cleanly from \`origin/main\`.`
+          const msg = `❌ **Autonomous ARB Reviewer Agent — REJECTED (Merge Conflict with \`${baseRef}\`)**\n\nClosing stale automated branch \`${pr.headRefName}\` so the next cycle starts cleanly from \`origin/${baseRef}\`.`
           runCmd('gh', ['pr', 'comment', String(pr.number), '-R', REPO_SLUG, '--body', msg], { allowFail: true })
           runCmd('gh', ['pr', 'close', String(pr.number), '-R', REPO_SLUG, '--delete-branch'], { allowFail: true })
-          log(`PR #${pr.number} had merge conflict with main; closed cleanly.`)
+          log(`PR #${pr.number} had merge conflict with ${baseRef}; closed cleanly.`)
           return
         }
 
-        // Push updated merge commit if main had advanced
-        const aheadMainMerge = runCmd('git', ['rev-parse', 'HEAD'], { cwd: wtDir }).stdout.trim()
-        const remoteHead = runCmd('git', ['rev-parse', `origin/${pr.headRefName}`], { cwd: wtDir }).stdout.trim()
-        if (aheadMainMerge !== remoteHead) {
-          cleanTransientFiles(wtDir)
-          runCmd('git', ['push', 'origin', pr.headRefName], { cwd: wtDir })
-        }
-
         // 2. Deterministic Protected-File & Deletion Bounds Gate
-        const changedFiles = runCmd('git', ['diff', '--name-only', 'origin/main...HEAD'], { cwd: wtDir })
+        const changedFiles = runCmd('git', ['diff', '--name-only', `${baseSha}...HEAD`], { cwd: wtDir })
           .stdout.split(/\r?\n/)
           .map(s => s.trim())
           .filter(Boolean)
@@ -664,10 +682,18 @@ export async function reviewAndPromoteOpenPrs() {
           return
         }
 
-        // 5. Post Official GitHub Actions Bot Approval (--approve via AUTO_REVIEWER_GH_TOKEN = secrets.GITHUB_TOKEN)
+        // 5. Commit-Bound Official GitHub Actions Bot Approval & Atomic SHA-Bound Squash-Merge
         const reviewerEnv = process.env.AUTO_REVIEWER_GH_TOKEN
           ? { ...process.env, GH_TOKEN: process.env.AUTO_REVIEWER_GH_TOKEN }
           : process.env
+
+        const currentBaseSha = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { allowFail: true })
+          .stdout.trim()
+          .split(/\s+/)[0]
+        if (currentBaseSha && currentBaseSha !== baseSha) {
+          log(`Base branch ${baseRef} advanced (${baseSha.slice(0, 12)} -> ${currentBaseSha.slice(0, 12)}); deferring PR #${pr.number} merge to next cycle.`)
+          return
+        }
 
         if (pr.isDraft) {
           runCmd('gh', ['pr', 'ready', String(pr.number), '-R', REPO_SLUG])
@@ -675,17 +701,38 @@ export async function reviewAndPromoteOpenPrs() {
 
         const approveAttempt = runCmd(
           'gh',
-          ['pr', 'review', String(pr.number), '-R', REPO_SLUG, '--approve', '--body', reviewBody],
+          [
+            'api',
+            `repos/${REPO_SLUG}/pulls/${pr.number}/reviews`,
+            '-X',
+            'POST',
+            '-f',
+            `commit_id=${pinnedHeadSha}`,
+            '-f',
+            'event=APPROVE',
+            '-f',
+            `body=${reviewBody}`,
+          ],
           { env: reviewerEnv, allowFail: true }
         )
         if (approveAttempt.status === 0) {
-          log(`Posted official APPROVED review on PR #${pr.number} via reviewer identity.`)
+          log(`Posted commit-bound APPROVED review on PR #${pr.number} @ ${pinnedHeadSha.slice(0, 12)}.`)
         } else {
           log(`Fallback review comment (${(approveAttempt.stderr || '').trim().slice(0, 120)})`)
-          runCmd('gh', ['pr', 'review', String(pr.number), '-R', REPO_SLUG, '--comment', '--body', reviewBody])
+          runCmd('gh', ['pr', 'comment', String(pr.number), '-R', REPO_SLUG, '--body', reviewBody])
         }
 
-        runCmd('gh', ['pr', 'merge', String(pr.number), '-R', REPO_SLUG, '--squash', '--delete-branch'])
+        runCmd('gh', [
+          'pr',
+          'merge',
+          String(pr.number),
+          '-R',
+          REPO_SLUG,
+          '--squash',
+          '--delete-branch',
+          '--match-head-commit',
+          pinnedHeadSha,
+        ])
         mergedCount++
         log(`✅ PR #${pr.number} approved and squash-merged into main!`)
         recordLedgerUpdate({
