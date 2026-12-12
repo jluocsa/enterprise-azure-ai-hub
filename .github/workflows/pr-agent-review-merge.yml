@@ -211,6 +211,7 @@ jobs:
           persist-credentials: false
 
       - name: Merge Trusted Base Branch (`origin/<base_ref>`) for Exact Merge-Tree Verification
+        id: merge_base
         env:
           BASE_REF: ${{ needs.check-eligibility.outputs.base_ref }}
           EXPECTED_HEAD_SHA: ${{ needs.check-eligibility.outputs.head_sha }}
@@ -223,7 +224,9 @@ jobs:
             exit 1
           fi
           git fetch origin "$BASE_REF"
-          git merge --no-edit "origin/$BASE_REF"
+          BASE_SHA="$(git rev-parse "origin/$BASE_REF")"
+          echo "base_sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+          git merge --no-edit "$BASE_SHA"
 
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
@@ -270,6 +273,7 @@ jobs:
         env:
           PR_NUMBER: ${{ needs.check-eligibility.outputs.pr_number }}
           EXPECTED_HEAD_SHA: ${{ needs.check-eligibility.outputs.head_sha }}
+          EXPECTED_BASE_SHA: ${{ steps.merge_base.outputs.base_sha }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COPILOT_GITHUB_TOKEN: ${{ secrets.HUB_AUTOMATION_PAT }}
@@ -287,6 +291,7 @@ jobs:
           node "$REVIEW_SCRIPT" \
             --pr "$PR_NUMBER" \
             --expected-head "$EXPECTED_HEAD_SHA" \
+            --expected-base-sha "$EXPECTED_BASE_SHA" \
             --candidate-dir "$GITHUB_WORKSPACE" \
             --rubric-dir "$RUBRIC_DIR"
 

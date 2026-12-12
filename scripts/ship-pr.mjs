@@ -4,6 +4,14 @@
  *
  * Converts local working-tree changes into a feature branch + Pull Request so the
  * GitHub Actions ARB Agent verifies, approves, squash-merges, and publishes GitHub Pages.
+ *
+ * Usage:
+ *   npm run ship -- "feat(hero): refine open-source pill"
+ *   npm run ship -- "docs: tighten BCP math" --draft
+ *   npm run ship -- "chore: experiment" --no-automerge
+ *   npm run ship -- "feat: ..." --watch
+ *   npm run ship -- --dry-run "test: preview"
+ *   node scripts/ship-pr.mjs --self-test
  */
 
 import { spawnSync } from 'node:child_process'
@@ -104,19 +112,41 @@ export function buildPrBody({ title, branch, changedFiles, noAutoMerge, draft })
 }
 
 function runSelfTest() {
-  const slug = slugifyBranch('feat(hub): automate PR review!')
-  if (slug !== 'automate-pr-review') {
+  const slug = slugifyBranch('feat(hero): highlight OPEN-SOURCE pill!')
+  if (slug !== 'highlight-open-source-pill') {
     throw new Error(`Unexpected slug: ${slug}`)
   }
 
-  const parsed = parseShipArgs(['feat(docs): update bcp', '--draft', '--no-automerge', '--watch'])
-  if (parsed.message !== 'feat(docs): update bcp' || !parsed.draft || !parsed.noAutoMerge || !parsed.watch) {
+  const parsed = parseShipArgs(['feat(docs): update bcp', '--draft', '--no-automerge', '--watch', '--branch', 'feat/custom'])
+  if (
+    parsed.message !== 'feat(docs): update bcp' ||
+    !parsed.draft ||
+    !parsed.noAutoMerge ||
+    !parsed.watch ||
+    parsed.branch !== 'feat/custom'
+  ) {
     throw new Error(`Unexpected parsed args: ${JSON.stringify(parsed)}`)
   }
 
   const commitMsg = buildCommitMessage('fix(kit): handle empty input')
   if (!commitMsg.includes(DEFAULT_COAUTHOR)) {
     throw new Error('Expected default Co-authored-by trailer in commit message')
+  }
+
+  const noCo = buildCommitMessage('fix(kit): handle empty input', { includeCoAuthor: false })
+  if (noCo.includes('Co-authored-by')) {
+    throw new Error('Did not expect Co-authored-by when includeCoAuthor=false')
+  }
+
+  const body = buildPrBody({
+    title: 'feat(studio): add preset',
+    branch: 'ship/add-preset-20261211-183000',
+    changedFiles: ['docs/index.md'],
+    noAutoMerge: false,
+    draft: false,
+  })
+  if (!body.includes('Automated Verify -> ARB Approve -> Squash-Merge -> Pages Deploy')) {
+    throw new Error(`Unexpected PR body: ${body}`)
   }
 
   console.log('✅ ship-pr.mjs self-test PASSED (branch slugifier, CLI flags, Co-authored-by builder & PR body verified).')
@@ -138,7 +168,7 @@ function main() {
     runCmd('git', ['rev-list', '--count', 'origin/main..HEAD'], { allowFail: true }).stdout.trim() || '0'
   )
 
-  if (!hasDirty && aheadMainCount === 0) {
+  if (!hasDirty && (currentBranch === 'main' ? aheadMainCount === 0 : aheadMainCount === 0)) {
     throw new Error('Nothing to ship: no uncommitted changes and no commits ahead of origin/main.')
   }
 
@@ -148,14 +178,19 @@ function main() {
     )
   }
 
-  const fallbackTitle = aheadMainCount > 0 ? runCmd('git', ['log', '-1', '--format=%s']).stdout.trim() : ''
+  const fallbackTitle =
+    aheadMainCount > 0
+      ? runCmd('git', ['log', '-1', '--format=%s']).stdout.trim()
+      : ''
   const title = opts.message || fallbackTitle
   if (!title) {
-    throw new Error('Please pass a commit/PR title. Example: npm run ship -- "feat(hub): polish docs"')
+    throw new Error('Please pass a commit/PR title. Example: npm run ship -- "feat(hero): polish badge"')
   }
 
   const targetBranch =
-    currentBranch === 'main' ? opts.branch || `ship/${slugifyBranch(title)}-${formatStamp()}` : currentBranch
+    currentBranch === 'main'
+      ? opts.branch || `ship/${slugifyBranch(title)}-${formatStamp()}`
+      : currentBranch
 
   if (!opts.skipSanitize) {
     console.log('Running local sanitization pre-check (`scripts/check-sanitized.mjs`)...')
@@ -163,7 +198,14 @@ function main() {
   }
 
   if (opts.dryRun) {
-    console.log('[dry-run] Planned ship-pr execution:', { currentBranch, targetBranch, title, hasDirty, aheadMainCount })
+    console.log('[dry-run] Planned ship-pr execution:')
+    console.log(`  currentBranch: ${currentBranch}`)
+    console.log(`  targetBranch:  ${targetBranch}`)
+    console.log(`  title:         ${title}`)
+    console.log(`  hasDirty:      ${hasDirty}`)
+    console.log(`  aheadMain:     ${aheadMainCount}`)
+    console.log(`  draft:         ${opts.draft}`)
+    console.log(`  noAutoMerge:   ${opts.noAutoMerge}`)
     return
   }
 
@@ -178,6 +220,25 @@ function main() {
     runCmd('git', ['commit', '-m', fullMsg], { inherit: true })
   }
 
+  // Check if an open PR already exists BEFORE pushing so `--no-automerge` / `--draft` safeguards apply first.
+  const existingPr = runCmd('gh', ['pr', 'view', targetBranch, '--json', 'state,url,number,isDraft'], { allowFail: true })
+  let openExisting = null
+  if (existingPr.status === 0 && existingPr.stdout.trim()) {
+    try {
+      const parsed = JSON.parse(existingPr.stdout)
+      if (String(parsed.state || '').toUpperCase() === 'OPEN') openExisting = parsed
+    } catch {}
+  }
+
+  if (openExisting) {
+    if (opts.noAutoMerge) {
+      runCmd('gh', ['pr', 'edit', String(openExisting.number), '--add-label', 'no-automerge'])
+    }
+    if (opts.draft && !openExisting.isDraft) {
+      runCmd('gh', ['pr', 'ready', String(openExisting.number), '--undo'])
+    }
+  }
+
   runCmd('git', ['push', '-u', 'origin', targetBranch], {
     env: { ...process.env, BYPASS_PR_HOOK: '1' },
     inherit: true,
@@ -188,12 +249,10 @@ function main() {
     .map(s => s.trim())
     .filter(Boolean)
 
-  const existingPr = runCmd('gh', ['pr', 'view', targetBranch, '--json', 'url,number'], { allowFail: true })
   let prUrl = ''
-  if (existingPr.status === 0 && existingPr.stdout.trim()) {
-    const parsed = JSON.parse(existingPr.stdout)
-    prUrl = parsed.url
-    console.log(`✅ Pushed update to existing PR #${parsed.number}: ${prUrl}`)
+  if (openExisting) {
+    prUrl = openExisting.url
+    console.log(`✅ Pushed update to existing PR #${openExisting.number}: ${prUrl}`)
   } else {
     const prArgs = [
       'pr',
@@ -205,7 +264,13 @@ function main() {
       '--title',
       title,
       '--body',
-      buildPrBody({ title, branch: targetBranch, changedFiles, noAutoMerge: opts.noAutoMerge, draft: opts.draft }),
+      buildPrBody({
+        title,
+        branch: targetBranch,
+        changedFiles,
+        noAutoMerge: opts.noAutoMerge,
+        draft: opts.draft,
+      }),
     ]
     if (opts.draft) prArgs.push('--draft')
     if (opts.noAutoMerge) prArgs.push('--label', 'no-automerge')
