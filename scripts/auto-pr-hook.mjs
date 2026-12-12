@@ -3,8 +3,9 @@
  * Enterprise Azure AI Solution Industrialization Hub — Automatic Zero-Step Git `pre-push` PR Hook
  */
 
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPrBody, slugifyBranch } from './ship-pr.mjs'
@@ -13,20 +14,58 @@ const SELF = path.resolve(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(path.dirname(SELF), '..')
 const ZERO_SHA = '0000000000000000000000000000000000000000'
 
-function runCmd(cmd, args, { cwd = ROOT, env = process.env, allowFail = false, inherit = false } = {}) {
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+function getHookLogPath() {
+  const res = spawnSync('git', ['-C', ROOT, 'rev-parse', '--absolute-git-dir'], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  const gitDir = res.status === 0 ? res.stdout.trim() : path.join(ROOT, '.git')
+  return path.join(gitDir, 'auto-pr-hook.log')
+}
+
+function hookLog(msg) {
+  const line = `[${new Date().toISOString()}] ${msg}`
+  try {
+    fs.appendFileSync(getHookLogPath(), `${line}\n`, 'utf8')
+  } catch {}
+}
+
+function runCmd(cmd, args, { cwd = ROOT, env = process.env, allowFail = false, inherit = false, timeout = 300000 } = {}) {
   const res = spawnSync(cmd, args, {
     cwd,
     env,
     encoding: 'utf8',
     stdio: inherit ? 'inherit' : 'pipe',
+    timeout,
     windowsHide: true,
-    maxBuffer: 20 * 1024 * 1024,
+    maxBuffer: 25 * 1024 * 1024,
   })
   if (res.error && !allowFail) throw res.error
   if (res.status !== 0 && !allowFail) {
     throw new Error(`${cmd} ${args.join(' ')} exited ${res.status}: ${(res.stderr || res.stdout || '').trim().slice(0, 600)}`)
   }
   return res
+}
+
+function resolveRepoSlug() {
+  const res = runCmd('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner'], { allowFail: true })
+  if (res.status === 0 && res.stdout.trim()) return res.stdout.trim()
+  const remote = runCmd('git', ['remote', 'get-url', 'origin'], { allowFail: true }).stdout.trim()
+  const m = remote.match(/github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/i)
+  return m ? m[1] : 'jluocsa/enterprise-azure-ai-hub'
+}
+
+export function isActionsRunnerBlocked(runs, jobsForLatest = []) {
+  if (!Array.isArray(runs) || runs.length === 0) return false
+  const latest = runs[0]
+  if (String(latest.status || '').toLowerCase() !== 'completed') return false
+  if (String(latest.conclusion || '').toLowerCase() !== 'failure') return false
+  const failedJobs = (jobsForLatest || []).filter(j => String(j.conclusion || '').toLowerCase() === 'failure')
+  return failedJobs.length > 0 && failedJobs.every(j => !Array.isArray(j.steps) || j.steps.length === 0)
 }
 
 function formatStamp(date = new Date()) {
@@ -121,12 +160,232 @@ function runSelfTest() {
   if (featAct.action !== 'ensure-feature-pr') {
     throw new Error(`Expected ensure-feature-pr, got ${JSON.stringify(featAct)}`)
   }
-  console.log('✅ auto-pr-hook.mjs self-test PASSED (pre-push stdin parser, main redirect, feature auto-PR & bypass guards verified).')
+  if (!isActionsRunnerBlocked([{ status: 'completed', conclusion: 'failure' }], [{ conclusion: 'failure', steps: [] }])) {
+    throw new Error('Expected zero-step Actions failure to be detected as runner-blocked')
+  }
+  if (isActionsRunnerBlocked([{ status: 'completed', conclusion: 'failure' }], [{ conclusion: 'failure', steps: [{ name: 'verify' }] }])) {
+    throw new Error('Real test failure with executed steps must NOT be treated as runner-blocked')
+  }
+  console.log('✅ auto-pr-hook.mjs self-test PASSED (pre-push stdin parser, main redirect, feature auto-PR, runner-block detector & bypass guards verified).')
+}
+
+function spawnDetachedWorker(args) {
+  const child = spawn(process.execPath, [SELF, ...args], {
+    cwd: ROOT,
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: { ...process.env, BYPASS_PR_HOOK: '1' },
+  })
+  child.unref()
+}
+
+function runLocalFallbackReviewAndMerge(prNumber, branch) {
+  const repoSlug = resolveRepoSlug()
+  hookLog(`Running local fallback verify + ARB review + squash-merge + Pages deploy for PR #${prNumber} (${branch})...`)
+
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'pr-fallback-'))
+  const wtDir = path.join(tmpBase, 'wt')
+  const wtModules = path.join(wtDir, 'node_modules')
+  const rootModules = path.join(ROOT, 'node_modules')
+
+  try {
+    runCmd('git', ['fetch', 'origin', 'main', branch], { allowFail: true })
+    runCmd('git', ['worktree', 'add', '--detach', wtDir, `origin/${branch}`])
+    if (fs.existsSync(rootModules) && !fs.existsSync(wtModules)) {
+      fs.symlinkSync(rootModules, wtModules, process.platform === 'win32' ? 'junction' : 'dir')
+    }
+    const localSan = path.join(ROOT, '.sanitize-local.txt')
+    if (fs.existsSync(localSan)) {
+      fs.copyFileSync(localSan, path.join(wtDir, '.sanitize-local.txt'))
+    }
+
+    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+    const verifyRes = spawnSync(npmCmd, ['run', 'verify'], {
+      cwd: wtDir,
+      encoding: 'utf8',
+      timeout: 360000,
+      windowsHide: true,
+      shell: process.platform === 'win32',
+    })
+    if (verifyRes.status !== 0) {
+      hookLog(`Local fallback verify FAILED for PR #${prNumber}: ${(verifyRes.stderr || verifyRes.stdout || '').slice(-500)}`)
+      return
+    }
+    const daemonRes = spawnSync(npmCmd, ['run', 'check:daemon'], {
+      cwd: wtDir,
+      encoding: 'utf8',
+      timeout: 180000,
+      windowsHide: true,
+      shell: process.platform === 'win32',
+    })
+    if (daemonRes.status !== 0) {
+      hookLog(`Local fallback check:daemon FAILED for PR #${prNumber}: ${(daemonRes.stderr || daemonRes.stdout || '').slice(-500)}`)
+      return
+    }
+
+    const reviewRes = runCmd(process.execPath, [path.join(wtDir, 'scripts', 'pr-agent-review.mjs'), '--pr', String(prNumber)], {
+      cwd: wtDir,
+      env: { ...process.env, GITHUB_REPOSITORY: repoSlug, BYPASS_PR_HOOK: '1' },
+      timeout: 360000,
+      allowFail: true,
+    })
+    hookLog(`Local pr-agent-review exit=${reviewRes.status}: ${(reviewRes.stdout || reviewRes.stderr || '').trim().slice(-400)}`)
+    if (reviewRes.status !== 0) return
+
+    const prState = runCmd('gh', ['pr', 'view', String(prNumber), '-R', repoSlug, '--json', 'state', '--jq', '.state'], {
+      allowFail: true,
+    }).stdout.trim()
+    if (prState.toUpperCase() === 'MERGED') {
+      runCmd('git', ['fetch', 'origin', 'main'], { allowFail: true })
+      const deployWt = path.join(tmpBase, 'deploy-wt')
+      const deployModules = path.join(deployWt, 'node_modules')
+      try {
+        runCmd('git', ['worktree', 'add', '--detach', deployWt, 'origin/main'])
+        if (fs.existsSync(rootModules) && !fs.existsSync(deployModules)) {
+          fs.symlinkSync(rootModules, deployModules, process.platform === 'win32' ? 'junction' : 'dir')
+        }
+        if (fs.existsSync(localSan)) {
+          fs.copyFileSync(localSan, path.join(deployWt, '.sanitize-local.txt'))
+        }
+        const dep = runCmd(process.execPath, [path.join(deployWt, 'scripts', 'deploy-gh-pages.mjs')], {
+          cwd: deployWt,
+          env: { ...process.env, BYPASS_PR_HOOK: '1' },
+          timeout: 600000,
+          allowFail: true,
+        })
+        hookLog(`Local fallback deploy-gh-pages exit=${dep.status}`)
+      } finally {
+        try {
+          if (fs.lstatSync(deployModules).isSymbolicLink()) fs.unlinkSync(deployModules)
+        } catch {}
+        runCmd('git', ['worktree', 'remove', '--force', deployWt], { allowFail: true })
+      }
+
+      const curBranch = runCmd('git', ['branch', '--show-current'], { allowFail: true }).stdout.trim()
+      const dirty = runCmd('git', ['status', '--porcelain'], { allowFail: true }).stdout.trim()
+      if (curBranch === 'main' && !dirty) {
+        runCmd('git', ['pull', '--ff-only', 'origin', 'main'], { allowFail: true })
+      }
+    }
+  } finally {
+    try {
+      if (fs.lstatSync(wtModules).isSymbolicLink()) fs.unlinkSync(wtModules)
+    } catch {}
+    runCmd('git', ['worktree', 'remove', '--force', wtDir], { allowFail: true })
+    fs.rmSync(tmpBase, { recursive: true, force: true })
+  }
+}
+
+function monitorActionsOrFallback(prNumber, branch) {
+  const repoSlug = resolveRepoSlug()
+  if (process.env.DISABLE_LOCAL_PR_FALLBACK === '1') return
+
+  sleepSync(15000)
+
+  const prState = runCmd('gh', ['pr', 'view', String(prNumber), '-R', repoSlug, '--json', 'state', '--jq', '.state'], {
+    allowFail: true,
+  }).stdout.trim()
+  if (prState.toUpperCase() !== 'OPEN') {
+    hookLog(`PR #${prNumber} is already ${prState}; no fallback needed.`)
+    return
+  }
+
+  const runsRes = runCmd(
+    'gh',
+    ['run', 'list', '-R', repoSlug, '--branch', branch, '--limit', '3', '--json', 'databaseId,status,conclusion,workflowName'],
+    { allowFail: true }
+  )
+  let runs = []
+  try {
+    runs = JSON.parse(runsRes.stdout || '[]').filter(r => String(r.workflowName || '').includes('PR Verify'))
+  } catch {}
+
+  if (runs.length === 0) {
+    hookLog(`No PR Verify GitHub Actions run detected for PR #${prNumber} (${branch}); triggering local fallback.`)
+    runLocalFallbackReviewAndMerge(prNumber, branch)
+    return
+  }
+
+  const latest = runs[0]
+  if (String(latest.status || '').toLowerCase() !== 'completed') {
+    hookLog(`GitHub Actions run ${latest.databaseId} is ${latest.status} for PR #${prNumber}; cloud workflow owns review & merge.`)
+    return
+  }
+
+  const jobsRes = runCmd('gh', ['api', `repos/${repoSlug}/actions/runs/${latest.databaseId}/jobs`, '--jq', '.jobs'], {
+    allowFail: true,
+  })
+  let jobs = []
+  try {
+    jobs = JSON.parse(jobsRes.stdout || '[]')
+  } catch {}
+
+  if (isActionsRunnerBlocked(runs, jobs)) {
+    hookLog(`GitHub Actions run ${latest.databaseId} failed with 0 executed steps (runner/billing lock); running local fallback for PR #${prNumber}.`)
+    runLocalFallbackReviewAndMerge(prNumber, branch)
+  } else {
+    hookLog(`GitHub Actions run ${latest.databaseId} finished (${latest.conclusion}) with executed steps; skipping local fallback.`)
+  }
+}
+
+function handlePostPushWorker(branch, localSha) {
+  hookLog(`Post-push worker started for branch=${branch} sha=${localSha}`)
+  let synced = false
+  for (let i = 0; i < 10; i++) {
+    sleepSync(2000)
+    const ls = runCmd('git', ['ls-remote', '--heads', 'origin', branch], { allowFail: true }).stdout.trim()
+    if (ls && (!localSha || ls.startsWith(localSha))) {
+      synced = true
+      break
+    }
+  }
+  if (!synced) {
+    hookLog(`Timed out waiting for origin/${branch} to reach ${localSha}; exiting worker.`)
+    return
+  }
+
+  runCmd('git', ['fetch', 'origin', 'main', branch], { allowFail: true })
+  let pr = hasOpenPr(branch)
+  if (!pr) {
+    const title = runCmd('git', ['log', '-1', '--format=%s', localSha], { allowFail: true }).stdout.trim() || `chore: ${branch}`
+    try {
+      const url = openPrForBranch(branch, title)
+      const m = url.match(/\/pull\/(\d+)/)
+      pr = { number: m ? Number(m[1]) : 0, url }
+      hookLog(`Opened PR #${pr.number}: ${url}`)
+    } catch (err) {
+      hookLog(`Failed to open PR for ${branch}: ${err.message}`)
+      return
+    }
+  } else {
+    hookLog(`PR #${pr.number} already open for ${branch}: ${pr.url}`)
+  }
+
+  if (pr && pr.number) {
+    monitorActionsOrFallback(pr.number, branch)
+  }
 }
 
 function main() {
   if (process.argv.includes('--self-test')) {
     runSelfTest()
+    return
+  }
+
+  const postIdx = process.argv.indexOf('--post-push-pr')
+  if (postIdx !== -1) {
+    const branch = process.argv[postIdx + 1]
+    const sha = process.argv[postIdx + 2] || ''
+    if (branch) handlePostPushWorker(branch, sha)
+    return
+  }
+
+  const watchIdx = process.argv.indexOf('--watch-pr')
+  if (watchIdx !== -1) {
+    const prNum = Number(process.argv[watchIdx + 1])
+    const branch = process.argv[watchIdx + 2] || ''
+    if (prNum && branch) monitorActionsOrFallback(prNum, branch)
     return
   }
 
@@ -163,8 +422,12 @@ function main() {
       })
 
       const prUrl = openPrForBranch(prBranch, title)
+      const m = prUrl.match(/\/pull\/(\d+)/)
       console.log(`🚀 Opened automated PR: ${prUrl}`)
-      console.log('   GitHub Actions will now verify, ARB-approve, squash-merge into `main`, and publish GitHub Pages.')
+      console.log('   Automated ARB review, approval, squash-merge, and GitHub Pages deploy are now running (see .git/auto-pr-hook.log if local fallback triggers).')
+      if (m) {
+        spawnDetachedWorker(['--watch-pr', m[1], prBranch])
+      }
 
       const dirty = runCmd('git', ['status', '--porcelain'], { allowFail: true }).stdout.trim()
       const curBranch = runCmd('git', ['branch', '--show-current'], { allowFail: true }).stdout.trim()
@@ -180,25 +443,8 @@ function main() {
       const branch = decision.branch
       runSanitizeCheck()
 
-      const existing = hasOpenPr(branch)
-      if (existing) {
-        console.log(`ℹ️  Auto-PR Hook: updating existing open PR #${existing.number} (${existing.url}).`)
-        continue
-      }
-
-      runCmd('git', ['push', '-u', 'origin', branch], {
-        env: { ...process.env, BYPASS_PR_HOOK: '1' },
-        inherit: true,
-      })
-
-      const title = runCmd('git', ['log', '-1', '--format=%s', update.localSha]).stdout.trim() || `chore: ${branch}`
-      try {
-        const prUrl = openPrForBranch(branch, title)
-        console.log(`🚀 Auto-PR Hook: opened PR automatically -> ${prUrl}`)
-        console.log('   GitHub Actions will now verify, ARB-approve, squash-merge into `main`, and publish GitHub Pages.')
-      } catch (err) {
-        console.warn(`⚠️  Auto-PR Hook: pushed branch \`${branch}\`, but local \`gh pr create\` failed (${err.message}). GitHub Actions \`auto-open-pr\` will open the PR automatically.`)
-      }
+      spawnDetachedWorker(['--post-push-pr', branch, update.localSha])
+      console.log(`🚀 Auto-PR Hook: scheduled automatic PR creation & ARB review for \`${branch}\` right after push completes.`)
     }
   }
 

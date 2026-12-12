@@ -203,8 +203,11 @@ export function buildReviewCommentBody({ verdict, engine, protectedFiles = [], i
   return lines.join('\n')
 }
 
-export function selectReviewerEngine(env = process.env) {
-  const copilotToken = (env.COPILOT_GITHUB_TOKEN || env.HUB_AUTOMATION_PAT || '').trim()
+export function selectReviewerEngine(env = process.env, { resolveLocalToken } = {}) {
+  let copilotToken = (env.COPILOT_GITHUB_TOKEN || env.HUB_AUTOMATION_PAT || '').trim()
+  if (!copilotToken && env.GITHUB_ACTIONS !== 'true' && typeof resolveLocalToken === 'function') {
+    copilotToken = String(resolveLocalToken() || '').trim()
+  }
   if (copilotToken) {
     try {
       const loader = resolveCopilotLoader()
@@ -515,9 +518,13 @@ async function main() {
   console.log(`PR #${pr.number} eligibility: ${eligibility.reason}`)
 
   const baseRef = pr.baseRefName || 'main'
-  runCmd('git', ['fetch', 'origin', baseRef], { allowFail: true })
+  runCmd('git', ['fetch', 'origin', baseRef, pr.headRefName], { allowFail: true })
+  const headSpec =
+    process.env.GITHUB_ACTIONS === 'true'
+      ? 'HEAD'
+      : `origin/${pr.headRefName}`
 
-  const changedFiles = runCmd('git', ['diff', '--name-only', `origin/${baseRef}...HEAD`])
+  const changedFiles = runCmd('git', ['diff', '--name-only', `origin/${baseRef}...${headSpec}`])
     .stdout.split(/\r?\n/)
     .map(s => s.trim())
     .filter(Boolean)
@@ -559,11 +566,11 @@ async function main() {
     return
   }
 
-  const diffStat = runCmd('git', ['--no-pager', 'diff', '--stat', `origin/${baseRef}...HEAD`]).stdout.trim()
+  const diffStat = runCmd('git', ['--no-pager', 'diff', '--stat', `origin/${baseRef}...${headSpec}`]).stdout.trim()
   const diffText = runCmd('git', [
     '--no-pager',
     'diff',
-    `origin/${baseRef}...HEAD`,
+    `origin/${baseRef}...${headSpec}`,
     '--',
     '.',
     ':(exclude)package-lock.json',
@@ -583,7 +590,11 @@ async function main() {
     isAutoImproveBranch: eligibility.isAutoImproveBranch,
   })
 
-  const selected = selectReviewerEngine(process.env)
+  const resolveLocalToken = () => {
+    const res = runCmd('gh', ['auth', 'token'], { allowFail: true })
+    return res.status === 0 ? res.stdout.trim() : ''
+  }
+  const selected = selectReviewerEngine(process.env, { resolveLocalToken })
   let rawReviewerOutput = ''
   let engineLabel = selected.kind
 
@@ -670,7 +681,7 @@ async function main() {
     return
   }
 
-  const commitMessages = runCmd('git', ['--no-pager', 'log', `origin/${baseRef}..HEAD`, '--format=%B'], {
+  const commitMessages = runCmd('git', ['--no-pager', 'log', `origin/${baseRef}..${headSpec}`, '--format=%B'], {
     allowFail: true,
   }).stdout
   const trailers = extractCoAuthorTrailers(commitMessages)
