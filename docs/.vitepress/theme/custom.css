@@ -516,6 +516,18 @@
   }
 }
 
+.ms-eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ms-eyebrow-row .ms-eyebrow {
+  margin-bottom: 0;
+}
+
 .ms-eyebrow {
   display: inline-flex;
   align-items: center;
@@ -530,6 +542,26 @@
   letter-spacing: 0.075em;
   text-transform: uppercase;
   margin-bottom: 16px;
+}
+
+.ms-eyebrow-oss {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(5, 150, 105, 0.12);
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  color: #047857;
+  font-size: 0.71rem;
+  font-weight: 800;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+}
+
+.dark .ms-eyebrow-oss {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.30);
+  color: #34d399;
 }
 
 .ms-eyebrow-dot {
