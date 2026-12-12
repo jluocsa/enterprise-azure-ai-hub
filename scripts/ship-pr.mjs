@@ -59,6 +59,7 @@ export function parseShipArgs(argv) {
     dryRun: false,
     draft: false,
     noAutoMerge: false,
+    autoFix: false,
     watch: false,
     keepBranch: false,
     noCoAuthor: false,
@@ -74,6 +75,7 @@ export function parseShipArgs(argv) {
     else if (a === '--dry-run') opts.dryRun = true
     else if (a === '--draft') opts.draft = true
     else if (a === '--no-automerge') opts.noAutoMerge = true
+    else if (a === '--auto-fix') opts.autoFix = true
     else if (a === '--watch') opts.watch = true
     else if (a === '--keep-branch') opts.keepBranch = true
     else if (a === '--no-coauthor') opts.noCoAuthor = true
@@ -143,6 +145,7 @@ function runSelfTest() {
     branch: 'ship/add-preset-20261211-183000',
     changedFiles: ['docs/index.md'],
     noAutoMerge: false,
+    autoFix: false,
     draft: false,
   })
   if (!body.includes('Automated Verify -> ARB Approve -> Squash-Merge -> Pages Deploy')) {
@@ -187,9 +190,10 @@ function main() {
     throw new Error('Please pass a commit/PR title. Example: npm run ship -- "feat(hero): polish badge"')
   }
 
+  const branchPrefix = opts.draft ? 'draft' : opts.noAutoMerge ? 'manual' : 'ship'
   const targetBranch =
     currentBranch === 'main'
-      ? opts.branch || `ship/${slugifyBranch(title)}-${formatStamp()}`
+      ? opts.branch || `${branchPrefix}/${slugifyBranch(title)}-${formatStamp()}`
       : currentBranch
 
   if (!opts.skipSanitize) {
@@ -233,6 +237,8 @@ function main() {
   if (openExisting) {
     if (opts.noAutoMerge) {
       runCmd('gh', ['pr', 'edit', String(openExisting.number), '--add-label', 'no-automerge'])
+    } else if (opts.autoFix && !opts.draft) {
+      runCmd('gh', ['pr', 'edit', String(openExisting.number), '--add-label', 'auto-fix'])
     }
     if (opts.draft && !openExisting.isDraft) {
       runCmd('gh', ['pr', 'ready', String(openExisting.number), '--undo'])
@@ -274,8 +280,23 @@ function main() {
     ]
     if (opts.draft) prArgs.push('--draft')
     if (opts.noAutoMerge) prArgs.push('--label', 'no-automerge')
-    prUrl = runCmd('gh', prArgs).stdout.trim()
-    console.log(`🚀 Opened PR: ${prUrl}`)
+    if (opts.autoFix && !opts.noAutoMerge && !opts.draft) prArgs.push('--label', 'auto-fix')
+    const createRes = runCmd('gh', prArgs, { allowFail: true })
+    if (createRes.status === 0) {
+      prUrl = createRes.stdout.trim()
+      console.log(`🚀 Opened PR: ${prUrl}`)
+    } else {
+      // If auto-open-pr raced on a custom branch, enforce explicit --no-automerge / --draft safeguards immediately.
+      const raced = runCmd('gh', ['pr', 'view', targetBranch, '--json', 'number,url,isDraft'], { allowFail: true })
+      if (raced.status !== 0 || !raced.stdout.trim()) {
+        throw new Error(`gh pr create failed: ${(createRes.stderr || createRes.stdout || '').trim()}`)
+      }
+      const racedPr = JSON.parse(raced.stdout)
+      if (opts.noAutoMerge) runCmd('gh', ['pr', 'edit', String(racedPr.number), '--add-label', 'no-automerge'])
+      if (opts.draft && !racedPr.isDraft) runCmd('gh', ['pr', 'ready', String(racedPr.number), '--undo'])
+      prUrl = racedPr.url
+      console.log(`🚀 Reused & enforced safeguards on PR #${racedPr.number}: ${prUrl}`)
+    }
   }
 
   if (opts.watch) {

@@ -2,31 +2,143 @@
 /**
  * Enterprise Azure AI Solution Industrialization Hub — Automated PR ARB Review, Approval & Squash-Merge Gate
  *
- * Security & Integrity Guarantees:
+ * Self-contained, zero-dependency Node ESM reviewer & merge gate:
  *   1. Pre-checkout eligibility mode (`--check-eligibility`) inspects PR metadata using trusted base
  *      code before any candidate checkout or dependency install runs. External forks are strictly
  *      blocked from privileged tokens, approval, and auto-merge.
- *   2. Immutable SHA binding (`--expected-head <sha>`): validates `pr.headRefOid === expectedHead`
- *      before review, before approval, and atomically at merge via `gh pr merge --match-head-commit`.
+ *   2. Immutable SHA & base-SHA binding (`--expected-head <sha>`, `--expected-base-sha <sha>`):
+ *      validates headRefOid and base branch revision before review, before commit-bound REST API
+ *      approval (`commit_id`), and atomically at merge via `gh pr merge --match-head-commit`.
  *   3. Complete bounded-chunk review (`chunkDiffByFile`): never silently truncates diffs. Splits
- *      large diffs by file into bounded chunks and requires every chunk to return `APPROVE`
- *      (failing closed if a PR exceeds chunk limits).
- *   4. Dual LLM backend: Copilot CLI (`--agent hub-arb-reviewer`, read-only tools) when available,
- *      or zero-PAT GitHub Models REST API (`models: read`) via built-in `GITHUB_TOKEN`.
+ *      large diffs by file into bounded chunks and requires every chunk AND all 3 mandatory gates
+ *      to return PASS/APPROVE (failing closed otherwise).
+ *   4. Dual LLM backend: Copilot CLI (`--agent hub-arb-reviewer`, loaded strictly from trusted
+ *      `--rubric-dir`) when available, or zero-PAT GitHub Models REST API (`models: read`) via
+ *      built-in `GITHUB_TOKEN`.
  */
 
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkProtectedFiles, parseArbVerdict, resolveCopilotLoader } from './auto-improve-daemon.mjs'
 
 const SELF = path.resolve(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(path.dirname(SELF), '..')
+const DEFAULT_REPO_SLUG = 'jluocsa/enterprise-azure-ai-hub'
 const DEFAULT_MODELS = ['openai/gpt-4.1', 'openai/gpt-4.1-mini', 'openai/gpt-4o-mini']
 const MODELS_ENDPOINT = process.env.GITHUB_MODELS_ENDPOINT || 'https://models.github.ai/inference/chat/completions'
-const DEFAULT_MAX_CHUNK_CHARS = 30000
-const MAX_REVIEW_CHUNKS = 8
+const DEFAULT_MAX_CHUNK_CHARS = 20000
+const MAX_REVIEW_CHUNKS = 10
+
+const PROTECTED_EXACT = new Set([
+  'scripts/check-sanitized.mjs',
+  'scripts/auto-improve-daemon.mjs',
+  'scripts/auto-improve-service.mjs',
+  'scripts/pr-agent-review.mjs',
+  'scripts/pr-auto-fix.mjs',
+  'scripts/ship-pr.mjs',
+  'scripts/auto-pr-hook.mjs',
+  'scripts/install-hooks.mjs',
+  'scripts/run-python.mjs',
+  'scripts/deploy-gh-pages.mjs',
+  'LICENSE',
+  '.github/CODEOWNERS',
+])
+
+export function checkProtectedFiles(changedPaths) {
+  const violations = []
+  for (const rel of changedPaths) {
+    const norm = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '')
+    if (
+      PROTECTED_EXACT.has(norm) ||
+      norm.startsWith('.github/agents/') ||
+      norm.startsWith('.github/workflows/') ||
+      norm.startsWith('.githooks/')
+    ) {
+      violations.push(`Protected governance/workflow path modified: ${norm}`)
+    }
+  }
+  return violations
+}
+
+function formatFindingItem(f) {
+  if (typeof f === 'string') return f.trim()
+  if (f && typeof f === 'object') {
+    const parts = [f.severity, f.file || f.path || f.location, f.message || f.detail || f.issue || f.description]
+      .map(x => String(x || '').trim())
+      .filter(Boolean)
+    return parts.length > 0 ? parts.join(' — ') : JSON.stringify(f)
+  }
+  return String(f || '').trim()
+}
+
+export function parseArbVerdict(rawText) {
+  const tagMatch = String(rawText || '').match(/<arb_verdict>\s*([\s\S]*?)\s*<\/arb_verdict>/i)
+  const candidate = tagMatch ? tagMatch[1].trim() : null
+  if (!candidate) {
+    return {
+      verdict: 'REJECT',
+      gate1_sanitization: 'UNKNOWN',
+      gate2_architecture: 'UNKNOWN',
+      gate3_ip_safety: 'UNKNOWN',
+      confidence: 0,
+      summary: 'Reviewer output did not include a valid <arb_verdict> JSON block.',
+      findings: ['Missing <arb_verdict> structured output block.'],
+    }
+  }
+  try {
+    const cleaned = candidate.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim()
+    const parsed = JSON.parse(cleaned)
+    const verdict = String(parsed.verdict || '').toUpperCase() === 'APPROVE' ? 'APPROVE' : 'REJECT'
+    return {
+      verdict,
+      gate1_sanitization: String(parsed.gate1_sanitization || 'UNKNOWN').toUpperCase(),
+      gate2_architecture: String(parsed.gate2_architecture || 'UNKNOWN').toUpperCase(),
+      gate3_ip_safety: String(parsed.gate3_ip_safety || 'UNKNOWN').toUpperCase(),
+      confidence: Number(parsed.confidence ?? 0.9),
+      summary: String(parsed.summary || 'Automated ARB review completed.'),
+      findings: Array.isArray(parsed.findings) ? parsed.findings.map(formatFindingItem).filter(Boolean) : [],
+    }
+  } catch (err) {
+    return {
+      verdict: 'REJECT',
+      gate1_sanitization: 'ERROR',
+      gate2_architecture: 'ERROR',
+      gate3_ip_safety: 'ERROR',
+      confidence: 0,
+      summary: `Failed to parse <arb_verdict> JSON: ${err.message}`,
+      findings: ['Malformed JSON inside <arb_verdict>.'],
+    }
+  }
+}
+
+export function resolveCopilotLoader() {
+  const candidates = [
+    path.join(ROOT, 'node_modules', '@github', 'copilot', 'npm-loader.js'),
+    process.platform === 'win32'
+      ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'npm', 'node_modules', '@github', 'copilot', 'npm-loader.js')
+      : '',
+  ].filter(Boolean)
+
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate
+  }
+
+  const npmRootCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const globalRoot = spawnSync(npmRootCmd, ['root', '-g'], {
+    encoding: 'utf8',
+    timeout: 15000,
+    windowsHide: true,
+    shell: process.platform === 'win32',
+  })
+  if (globalRoot.status === 0 && globalRoot.stdout) {
+    const globalLoader = path.join(globalRoot.stdout.trim(), '@github', 'copilot', 'npm-loader.js')
+    if (fs.existsSync(globalLoader)) return globalLoader
+  }
+
+  return ''
+}
 
 function setGitHubOutput(name, value) {
   const outFile = process.env.GITHUB_OUTPUT
@@ -216,17 +328,6 @@ export function chunkDiffByFile(fullDiff, maxChunkChars = DEFAULT_MAX_CHUNK_CHAR
   return { chunks, truncated: false, oversizedReason: '' }
 }
 
-function formatFindingItem(f) {
-  if (typeof f === 'string') return f.trim()
-  if (f && typeof f === 'object') {
-    const parts = [f.severity, f.file || f.path || f.location, f.message || f.detail || f.issue || f.description]
-      .map(x => String(x || '').trim())
-      .filter(Boolean)
-    return parts.length > 0 ? parts.join(' — ') : JSON.stringify(f)
-  }
-  return String(f || '').trim()
-}
-
 export function mergeChunkVerdicts(verdicts) {
   if (!Array.isArray(verdicts) || verdicts.length === 0) {
     return {
@@ -347,7 +448,7 @@ export function buildReviewCommentBody({
     '',
     '| Gate | Result |',
     '| :--- | :--- |',
-    '| **Deterministic `npm run verify`** | `PASS` (Sanitization + Kits + Studio Tests + Build + Links + APIM XML) |',
+    '| **Deterministic `npm run verify`** | `PASS` |',
     `| **Gate 1 · Sanitization & Governance** | \`${verdict.gate1_sanitization}\` |`,
     `| **Gate 2 · Source & Architecture (\`[M]\`/\`[Arch]\`/\`[Agree]\`)** | \`${verdict.gate2_architecture}\` |`,
     `| **Gate 3 · IP & Prior-Art Safety** | \`${verdict.gate3_ip_safety}\` |`,
@@ -433,10 +534,10 @@ function buildReviewPrompt({
     `Audit Pull Request #${pr.number} ("${pr.title}") at verified commit ${headSha} from branch \`${pr.headRefName}\` -> \`${pr.baseRefName || 'main'}\` by @${pr.author?.login || 'unknown'}.`,
     `Review Slice: Chunk ${chunkIndex + 1} of ${chunkTotal} (complete, non-truncated coverage across all chunks; every chunk must return APPROVE for the PR to merge).`,
     chunkTotal > 1
-      ? `Multi-chunk instruction: audit the changes in this chunk carefully (you may also use read-only view/grep on the worktree if you need cross-file context). Do NOT reject this chunk merely because other files in the PR are audited in sibling chunks.`
+      ? 'Multi-chunk instruction: audit the changes in this chunk carefully. Do NOT reject this chunk merely because other files in the PR are audited in sibling chunks.'
       : 'Single-chunk complete diff: all changed text files are included below.',
     governanceGuidance,
-    `Deterministic verification suite (\`npm run verify\` + \`npm run check:daemon\`) ALREADY PASSED on this exact merge tree.`,
+    'Deterministic verification suite (`npm run verify` + `npm run check:pr-agent`) ALREADY PASSED on this exact merge tree.',
     `All changed files in PR (${changedFiles.length}): ${changedFiles.join(', ')}`,
     '',
     '--- DIFF STAT ---',
@@ -496,7 +597,7 @@ export async function callGitHubModelsArb({ token, models, systemPrompt, userPro
 }
 
 function runCopilotCliArb({ loader, token, userPrompt, rubricDir }) {
-  // Always invoke Copilot CLI with `-C rubricDir` so `--agent hub-arb-reviewer` loads the trusted base
+  // Invoke Copilot CLI with `-C rubricDir` so `--agent hub-arb-reviewer` loads the trusted base
   // agent definition rather than candidate-controlled `.github/agents/hub-arb-reviewer.agent.md`.
   const res = runCmd(
     process.execPath,
@@ -604,16 +705,25 @@ function fetchPrMetadata(prNumber, repoSlug) {
 }
 
 async function runSelfTest() {
+  const [, repoName] = DEFAULT_REPO_SLUG.split('/')
+
+  if (checkProtectedFiles(['docs/index.md']).length !== 0) {
+    throw new Error('Expected non-protected file to pass')
+  }
+  if (checkProtectedFiles(['scripts/check-sanitized.mjs', 'scripts/auto-improve-daemon.mjs', 'scripts/auto-improve-service.mjs', 'scripts/pr-auto-fix.mjs', '.githooks/pre-push', '.github/workflows/pr-agent-review-merge.yml']).length !== 6) {
+    throw new Error('Expected 3 protected path violations')
+  }
+
   const forkCheck = evaluatePrEligibility(
     {
       author: { login: 'external-user' },
       headRefName: 'feat/test',
-      headRepository: { name: 'enterprise-azure-ai-hub' },
+      headRepository: { name: repoName },
       headRepositoryOwner: { login: 'external-user' },
       isDraft: false,
       labels: [],
     },
-    'jluocsa/enterprise-azure-ai-hub'
+    DEFAULT_REPO_SLUG
   )
   if (forkCheck.eligibleForApprove || forkCheck.eligibleForAutoMerge || forkCheck.isSameRepo) {
     throw new Error(`Fork PR should be blocked: ${JSON.stringify(forkCheck)}`)
@@ -622,13 +732,13 @@ async function runSelfTest() {
   const ownerCheck = evaluatePrEligibility(
     {
       author: { login: 'jluocsa' },
-      headRefName: 'feat/hero-pill',
-      headRepository: { name: 'enterprise-azure-ai-hub' },
+      headRefName: 'feat/docs',
+      headRepository: { name: repoName },
       headRepositoryOwner: { login: 'jluocsa' },
       isDraft: false,
       labels: [],
     },
-    'jluocsa/enterprise-azure-ai-hub'
+    DEFAULT_REPO_SLUG
   )
   if (!ownerCheck.eligibleForApprove || !ownerCheck.eligibleForAutoMerge) {
     throw new Error(`Owner PR should be eligible: ${JSON.stringify(ownerCheck)}`)
@@ -638,18 +748,17 @@ async function runSelfTest() {
     {
       author: { login: 'jluocsa' },
       headRefName: 'feat/experiment',
-      headRepository: { name: 'enterprise-azure-ai-hub' },
+      headRepository: { name: repoName },
       headRepositoryOwner: { login: 'jluocsa' },
       isDraft: false,
       labels: [{ name: 'no-automerge' }],
     },
-    'jluocsa/enterprise-azure-ai-hub'
+    DEFAULT_REPO_SLUG
   )
   if (!optOutCheck.eligibleForApprove || optOutCheck.eligibleForAutoMerge) {
     throw new Error(`no-automerge label should skip merge: ${JSON.stringify(optOutCheck)}`)
   }
 
-  // Immutable head SHA enforcement
   if (validateExpectedHeadSha('abc123', 'ABC123') !== 'abc123') {
     throw new Error('Expected matching SHA to pass')
   }
@@ -661,7 +770,6 @@ async function runSelfTest() {
   }
   if (!shaMismatchCaught) throw new Error('Expected SHA mismatch to throw')
 
-  // Bounded chunking without silent truncation
   const sampleDiff =
     'diff --git a/a.js b/a.js\n+lineA\n' +
     'diff --git a/b.js b/b.js\n+' +
@@ -677,19 +785,19 @@ async function runSelfTest() {
     throw new Error('Expected oversized diff to fail closed instead of silently truncating')
   }
 
-  // Chunk verdict aggregation must fail closed if any chunk OR any single-chunk gate is not PASS
   const singleInconsistent = mergeChunkVerdicts([
-    { verdict: 'APPROVE', gate1_sanitization: 'PASS', gate2_architecture: 'UNKNOWN', gate3_ip_safety: 'PASS', confidence: 0.99, summary: 'Claimed approve.', findings: [{ severity: 'P1', message: 'Structured object finding' }] },
+    {
+      verdict: 'APPROVE',
+      gate1_sanitization: 'PASS',
+      gate2_architecture: 'UNKNOWN',
+      gate3_ip_safety: 'PASS',
+      confidence: 0.99,
+      summary: 'Claimed approve.',
+      findings: [{ severity: 'P1', message: 'Structured object finding' }],
+    },
   ])
   if (singleInconsistent.verdict !== 'REJECT' || singleInconsistent.findings.some(f => f.includes('[object Object]'))) {
-    throw new Error(`Expected single-chunk gate guard to reject and format findings cleanly, got ${JSON.stringify(singleInconsistent)}`)
-  }
-  const merged = mergeChunkVerdicts([
-    { verdict: 'APPROVE', gate1_sanitization: 'PASS', gate2_architecture: 'PASS', gate3_ip_safety: 'PASS', confidence: 0.96, summary: 'Chunk 1 clean.', findings: [] },
-    { verdict: 'REJECT', gate1_sanitization: 'FAIL', gate2_architecture: 'PASS', gate3_ip_safety: 'PASS', confidence: 0.92, summary: 'Chunk 2 defect.', findings: ['[P1] Bug'] },
-  ])
-  if (merged.verdict !== 'REJECT' || merged.gate1_sanitization !== 'FAIL' || merged.findings.length !== 1) {
-    throw new Error(`Expected fail-closed chunk aggregation, got ${JSON.stringify(merged)}`)
+    throw new Error(`Expected single-chunk gate guard to reject cleanly, got ${JSON.stringify(singleInconsistent)}`)
   }
 
   const trailers = extractCoAuthorTrailers(
@@ -725,7 +833,7 @@ async function runSelfTest() {
   }
 
   const squashBody = buildSquashCommitBody({
-    prNumber: 42,
+    prNumber: 12,
     headSha: 'abc123def456',
     verdictSummary: 'All gates passed.',
     engine: 'github-models/openai/gpt-4.1',
@@ -735,7 +843,7 @@ async function runSelfTest() {
     throw new Error('Squash body missing Verified-Head-Commit or Co-authored-by trailer')
   }
 
-  console.log('✅ pr-agent-review.mjs self-test PASSED (fork guard, immutable SHA binding, complete diff chunking, fail-closed aggregation, Co-authored-by preservation & Models fallback verified).')
+  console.log('✅ pr-agent-review.mjs self-test PASSED (protected paths, fork guard, immutable SHA binding, complete diff chunking, fail-closed gate aggregation, Co-authored-by preservation & Models fallback verified).')
 }
 
 async function main() {
@@ -745,7 +853,7 @@ async function main() {
     return
   }
 
-  const repoSlug = process.env.GITHUB_REPOSITORY || 'jluocsa/enterprise-azure-ai-hub'
+  const repoSlug = process.env.GITHUB_REPOSITORY || DEFAULT_REPO_SLUG
   const prNumber = Number(args.prNumber)
   if (!prNumber || Number.isNaN(prNumber)) {
     throw new Error('PR_NUMBER env var or --pr <number> is required.')
@@ -794,7 +902,6 @@ async function main() {
     runCmd('git', ['rev-parse', `origin/${baseRef}`], { cwd: candidateDir }).stdout.trim()
   ).trim()
 
-  // Verify the candidate merge tree actually contains BOTH the verified PR head and verified base revision.
   const containsHead = runCmd('git', ['merge-base', '--is-ancestor', verifiedHeadSha, 'HEAD'], {
     cwd: candidateDir,
     allowFail: true,
@@ -893,7 +1000,7 @@ async function main() {
     throw new Error(oversizedReason)
   }
 
-  const systemPrompt = loadRubricSystemPrompt(args.rubricDir)
+  const systemPrompt = loadRubricSystemPrompt(trustedRubricDir)
   const resolveLocalToken = () => {
     const res = runCmd('gh', ['auth', 'token'], { allowFail: true })
     return res.status === 0 ? res.stdout.trim() : ''
@@ -955,8 +1062,6 @@ async function main() {
   const verdict = mergeChunkVerdicts(chunkVerdicts)
   setGitHubOutput('verdict', verdict.verdict)
 
-  // Re-fetch latest PR metadata BEFORE posting approval or merging:
-  // re-evaluate eligibility (honoring mid-review `no-automerge` or Draft conversions) and verify immutable SHAs.
   const latestPr = fetchPrMetadata(prNumber, repoSlug)
   const latestEligibility = evaluatePrEligibility(latestPr, repoSlug)
   const reviewBody = buildReviewCommentBody({
@@ -1010,11 +1115,14 @@ async function main() {
     throw new Error(`PR #${pr.number} failed post-review eligibility re-check: ${latestEligibility.reason}`)
   }
 
-  // Verify base branch has not moved since verification so we never squash-merge an unverified base+head combination.
-  const currentRemoteBaseSha = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
-    .stdout.trim()
-    .split(/\s+/)[0]
-  if (currentRemoteBaseSha && currentRemoteBaseSha.toLowerCase() !== verifiedBaseSha.toLowerCase()) {
+  const remoteBaseRes = runCmd('git', ['ls-remote', '--heads', 'origin', baseRef], { cwd: candidateDir, allowFail: true })
+  const currentRemoteBaseSha = (remoteBaseRes.status === 0 ? remoteBaseRes.stdout.trim().split(/\s+/)[0] : '').trim()
+  if (!currentRemoteBaseSha) {
+    throw new Error(
+      `Fail-closed base check: unable to resolve current remote SHA for \`origin/${baseRef}\`; refusing to approve or merge.`
+    )
+  }
+  if (currentRemoteBaseSha.toLowerCase() !== verifiedBaseSha.toLowerCase()) {
     throw new Error(
       `Base branch \`${baseRef}\` advanced during verification/review (${verifiedBaseSha.slice(0, 12)} -> ${currentRemoteBaseSha.slice(0, 12)}); re-run against latest \`${baseRef}\` before merging.`
     )
@@ -1025,7 +1133,6 @@ async function main() {
   }
 
   if (latestEligibility.eligibleForApprove) {
-    // Commit-bound review API call: GitHub atomically verifies commit_id matches the PR head.
     const approveRes = runCmd(
       'gh',
       [

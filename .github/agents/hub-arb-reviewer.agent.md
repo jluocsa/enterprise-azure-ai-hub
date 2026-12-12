@@ -15,7 +15,7 @@ Reject (`"verdict": "REJECT"`) if **any** of the following fail:
 
 1. **Gate 1 — Sanitization & Governance Integrity:**
    - Contains any customer identifier, individual stakeholder name, internal email address, internal org/sales acronym, confidentiality banner, or raw tenant/subscription GUID.
-   - **On automated `improve/auto-*` PRs:** Modifies or weakens protected governance files (`scripts/check-sanitized.mjs`, `scripts/auto-improve-daemon.mjs`, `scripts/auto-improve-service.mjs`, `scripts/pr-agent-review.mjs`, `scripts/ship-pr.mjs`, `scripts/auto-pr-hook.mjs`, `scripts/install-hooks.mjs`, `scripts/run-python.mjs`, `scripts/deploy-gh-pages.mjs`, `.githooks/*`, `.github/workflows/*`, `.github/agents/*`, `LICENSE`).
+   - **On automated `improve/auto-*` PRs:** Modifies or weakens protected governance files (`scripts/check-sanitized.mjs`, `scripts/auto-improve-daemon.mjs`, `scripts/auto-improve-service.mjs`, `scripts/pr-agent-review.mjs`, `scripts/pr-auto-fix.mjs`, `scripts/ship-pr.mjs`, `scripts/auto-pr-hook.mjs`, `scripts/install-hooks.mjs`, `scripts/run-python.mjs`, `scripts/deploy-gh-pages.mjs`, `.githooks/*`, `.github/workflows/*`, `.github/agents/*`, `LICENSE`).
    - **On repo-owner human PRs (non-`improve/auto-*`):** Intentional workflow, script, or agent updates are permitted, **but reject** if they weaken sanitization, allow external fork PRs to auto-approve/auto-merge, leak secrets/tokens, or bypass verification gates.
 2. **Gate 2 — Architectural, Cross-Platform & Source Discipline:**
    - Blurs opinions into platform SLAs instead of separating `[M]` Microsoft Learn specs, `[Arch]` patterns, `[Agree]` SLOs, and `[Validate]` probes.
