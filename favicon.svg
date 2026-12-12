@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Enterprise Azure AI Solution Industrialization Hub">
+  <defs>
+    <!-- Open-Source Deep Emerald Green Base -->
+    <linearGradient id="hub-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#021a13"/>
+      <stop offset="52%" stop-color="#053326"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+
+    <!-- Open-Source Emerald Key-Light Glow -->
+    <radialGradient id="hub-aura-tl" cx="26%" cy="20%" r="72%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.44"/>
+      <stop offset="55%" stop-color="#059669" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#021a13" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hub-aura-br" cx="80%" cy="82%" r="64%">
+      <stop offset="0%" stop-color="#047857" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#021a13" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Crisp Mint-Emerald to Deep Green Bezel -->
+    <linearGradient id="hub-rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a7f3d0" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#10b981" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#059669" stop-opacity="0.96"/>
+    </linearGradient>
+
+    <!-- Opposing Split Orbital Reactor Arcs in Open-Source Deep Green -->
+    <linearGradient id="hub-arc-tl" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="52%" stop-color="#6ee7b7"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="hub-arc-br" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+
+    <!-- Central Core Halo & Star -->
+    <radialGradient id="hub-core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.58"/>
+      <stop offset="68%" stop-color="#059669" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#021a13" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hub-star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="65%" stop-color="#ecfdf5"/>
+      <stop offset="100%" stop-color="#a7f3d0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Edge-to-Edge Open-Source Deep Green Squircle -->
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-bg)"/>
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-tl)"/>
+  <rect width="64" height="64" rx="14.5" fill="url(#hub-aura-br)"/>
+  <rect x="1" y="1" width="62" height="62" rx="13.5" fill="none" stroke="url(#hub-rim)" stroke-width="2"/>
+
+  <!-- Precision Split Orbital Reactor Arcs (r=18.5 around 32,32) -->
+  <path d="M 14.62 38.33 A 18.5 18.5 0 0 1 40.69 15.67" fill="none" stroke="url(#hub-arc-tl)" stroke-width="7.4" stroke-linecap="round"/>
+  <path d="M 49.38 25.67 A 18.5 18.5 0 0 1 23.31 48.33" fill="none" stroke="url(#hub-arc-br)" stroke-width="7.4" stroke-linecap="round"/>
+
+  <!-- Subtle Specular Highlight on Upper Arc -->
+  <path d="M 15.8 34.5 A 18.5 18.5 0 0 1 38.4 15.2" fill="none" stroke="#ffffff" stroke-opacity="0.60" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Opposing Orbital Satellite Sparks inside the Energy Gaps -->
+  <circle cx="47.2" cy="16.8" r="2.9" fill="#d1fae5"/>
+  <circle cx="16.8" cy="47.2" r="2.9" fill="#6ee7b7"/>
+
+  <!-- Central Halo + Radiant 4-Point Hub Star -->
+  <circle cx="32" cy="32" r="13.2" fill="url(#hub-core-glow)"/>
+  <path d="M32 20.4 C33.6 27.3 36.7 30.4 43.6 32 C36.7 33.6 33.6 36.7 32 43.6 C30.4 36.7 27.3 33.6 20.4 32 C27.3 30.4 30.4 27.3 32 20.4 Z" fill="url(#hub-star)"/>
+</svg>
