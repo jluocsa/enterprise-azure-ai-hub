@@ -1150,3 +1150,192 @@
   text-decoration: underline !important;
 }
 
+/* ==========================================================================
+   Theme-Adaptive Studio Architecture Diagrams (Light / Dark / Print)
+   ========================================================================== */
+:root {
+  --sd-bg-1: #f8fbff;
+  --sd-bg-2: #f1f6fd;
+  --sd-bg-3: #e7f0fb;
+  --sd-glow-blue: #0078d4;
+  --sd-glow-blue-op: 0.08;
+  --sd-glow-teal: #0f766e;
+  --sd-glow-teal-op: 0.06;
+  --sd-grid-stroke: #0067b8;
+  --sd-grid-op: 0.065;
+  --sd-outer-border: #cbd5e1;
+  --sd-panel-bg: #ffffff;
+  --sd-panel-op: 0.86;
+  --sd-panel-border: #cbd5e1;
+
+  --sd-header-pill-bg: #e6f2fc;
+  --sd-header-pill-border: #7cb7e8;
+  --sd-header-pill-dot: #0078d4;
+  --sd-header-pill-text: #005a9e;
+
+  --sd-legend-bg: #ffffff;
+  --sd-legend-op: 0.94;
+  --sd-legend-border: #d5e0ee;
+  --sd-legend-kicker: #64748b;
+
+  --sd-title-1: #0f172a;
+  --sd-title-accent: #0067b8;
+  --sd-subtitle: #475569;
+  --sd-text-1: #0f172a;
+  --sd-text-2: #334155;
+  --sd-text-3: #64748b;
+
+  --sd-cyan: #0284c7;
+  --sd-cyan-soft: #e0f2fe;
+  --sd-cyan-text: #0369a1;
+  --sd-card-default-1: #ffffff;
+  --sd-card-default-2: #f3f9ff;
+
+  --sd-teal: #0f766e;
+  --sd-teal-soft: #ccfbf1;
+  --sd-teal-text: #0f766e;
+  --sd-card-teal-1: #ffffff;
+  --sd-card-teal-2: #eefbf8;
+
+  --sd-violet: #7c3aed;
+  --sd-violet-soft: #ede9fe;
+  --sd-violet-text: #5b21b6;
+  --sd-card-violet-1: #ffffff;
+  --sd-card-violet-2: #f5f3ff;
+
+  --sd-amber: #d97706;
+  --sd-amber-soft: #fef3c7;
+  --sd-amber-text: #b45309;
+  --sd-card-amber-1: #ffffff;
+  --sd-card-amber-2: #fffbeb;
+
+  --sd-blue: #1d4ed8;
+  --sd-blue-soft: #dbeafe;
+  --sd-blue-text: #1d4ed8;
+  --sd-card-blue-1: #ffffff;
+  --sd-card-blue-2: #eff6ff;
+
+  --sd-emerald: #059669;
+  --sd-emerald-soft: #d1fae5;
+  --sd-emerald-text: #047857;
+  --sd-card-emerald-1: #ffffff;
+  --sd-card-emerald-2: #ecfdf5;
+
+  --sd-subcard-bg: #ffffff;
+  --sd-subcard-border: #cbd5e1;
+  --sd-chip-bg: #f8fafc;
+  --sd-chip-border: #cbd5e1;
+
+  --sd-card-shadow: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.08));
+}
+
+.dark {
+  --sd-bg-1: #051326;
+  --sd-bg-2: #081e3d;
+  --sd-bg-3: #0d3469;
+  --sd-glow-blue: #0078d4;
+  --sd-glow-blue-op: 0.28;
+  --sd-glow-teal: #0f766e;
+  --sd-glow-teal-op: 0.22;
+  --sd-grid-stroke: #4cc2ff;
+  --sd-grid-op: 0.055;
+  --sd-outer-border: #1e3e66;
+  --sd-panel-bg: #06172e;
+  --sd-panel-op: 0.76;
+  --sd-panel-border: #1e3d66;
+
+  --sd-header-pill-bg: #0b2545;
+  --sd-header-pill-border: #2563eb;
+  --sd-header-pill-dot: #4cc2ff;
+  --sd-header-pill-text: #7dd3fc;
+
+  --sd-legend-bg: #071a33;
+  --sd-legend-op: 0.9;
+  --sd-legend-border: #1e3d66;
+  --sd-legend-kicker: #64748b;
+
+  --sd-title-1: #ffffff;
+  --sd-title-accent: #4cc2ff;
+  --sd-subtitle: #94a3b8;
+  --sd-text-1: #f8fafc;
+  --sd-text-2: #cbd5e1;
+  --sd-text-3: #94a3b8;
+
+  --sd-cyan: #38bdf8;
+  --sd-cyan-soft: #0b3158;
+  --sd-cyan-text: #7dd3fc;
+  --sd-card-default-1: #0f2848;
+  --sd-card-default-2: #091b33;
+
+  --sd-teal: #2dd4bf;
+  --sd-teal-soft: #073b3e;
+  --sd-teal-text: #5eead4;
+  --sd-card-teal-1: #0c343d;
+  --sd-card-teal-2: #072128;
+
+  --sd-violet: #a78bfa;
+  --sd-violet-soft: #2d2463;
+  --sd-violet-text: #ddd6fe;
+  --sd-card-violet-1: #221c4a;
+  --sd-card-violet-2: #151231;
+
+  --sd-amber: #fbbf24;
+  --sd-amber-soft: #4b3210;
+  --sd-amber-text: #fde68a;
+  --sd-card-amber-1: #35250f;
+  --sd-card-amber-2: #22180a;
+
+  --sd-blue: #60a5fa;
+  --sd-blue-soft: #133a6e;
+  --sd-blue-text: #bfdbfe;
+  --sd-card-blue-1: #102d56;
+  --sd-card-blue-2: #0a1d39;
+
+  --sd-emerald: #34d399;
+  --sd-emerald-soft: #064e3b;
+  --sd-emerald-text: #a7f3d0;
+  --sd-card-emerald-1: #0d352c;
+  --sd-card-emerald-2: #08231d;
+
+  --sd-subcard-bg: #0b1f3a;
+  --sd-subcard-border: #2a4a72;
+  --sd-chip-bg: #062520;
+  --sd-chip-border: #1e5b4c;
+
+  --sd-card-shadow: drop-shadow(0 4px 6px rgba(2, 8, 20, 0.45));
+}
+
+.studio-diagram {
+  margin: 18px 0 24px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--ms-shadow-md);
+}
+
+.studio-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.studio-diagram .sd-shadow {
+  filter: var(--sd-card-shadow);
+}
+
+.studio-diagram .sd-sans {
+  font-family: var(--vp-font-family-base);
+}
+
+.studio-diagram .sd-mono {
+  font-family: var(--vp-font-family-mono);
+}
+
+@media print {
+  .studio-diagram {
+    box-shadow: none;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+
