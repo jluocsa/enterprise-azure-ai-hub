@@ -4,6 +4,23 @@ All notable playbook releases, model-wave verifications, Decision Studio tools, 
 
 > **Follow updates without commit noise:** Click **Watch → Custom → Releases** at the top of this repository to be notified only when a new version ships.
 
+## [Unreleased]
+
+### Fixed
+
+- **All four KQL queries** (PTU cache release gate, BCP failover gate, data grounding gate, chargeback rollup) failed to compile (`coalesce` mixing `dynamic` with other types) and filtered on `Type`, which is the table name, so they matched nothing.
+- The **PTU cache gate** now reads OpenTelemetry GenAI token names (older names still work), sizes each deployment separately, supports GPT-6.2 and long-context calls, and fails on unknown models or missing data instead of passing.
+- The **BCP gate** skips agent and tool spans, which repeat their child calls' tokens. The **data grounding gate** filters on `DependencyType`.
+
+### Added
+
+- `npm run verify` compile-checks every published KQL query.
+- License line on playbook and paper pages, where the site footer is hidden.
+
+### Changed
+
+- The home page badge states the licenses: MIT for code, CC BY 4.0 for docs.
+
 ## [2.0.1] - 2026-12-04
 
 ### Fixed

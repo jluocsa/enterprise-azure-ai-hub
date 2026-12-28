@@ -14,11 +14,12 @@
     "check:links": "node scripts/run-python.mjs scripts/check-links.py --self-test && node scripts/run-python.mjs scripts/check-links.py",
     "check:apim": "node scripts/run-python.mjs scripts/check-apim-xml.py --self-test && node scripts/run-python.mjs scripts/check-apim-xml.py",
     "check:studio": "node --test scripts/check-studio-tabs.test.mjs scripts/check-studio-ptu.test.mjs scripts/check-studio-apim.test.mjs scripts/check-studio-bcp.test.mjs scripts/check-studio-agent.test.mjs scripts/check-studio-data.test.mjs scripts/check-verified-timestamps.test.mjs",
+    "check:kql": "node --test scripts/check-kql.test.mjs",
     "deploy:pages": "node scripts/deploy-gh-pages.mjs",
     "hooks:install": "node scripts/install-hooks.mjs",
     "prepare": "node scripts/install-hooks.mjs",
     "ship": "node scripts/ship-pr.mjs",
-    "verify": "npm run check:sanitized && npm run check:kits && npm run check:studio && npm run docs:build && npm run check:links && npm run check:apim",
+    "verify": "npm run check:sanitized && npm run check:kits && npm run check:kql && npm run check:studio && npm run docs:build && npm run check:links && npm run check:apim",
     "check:pr-agent": "node scripts/pr-agent-review.mjs --self-test && node scripts/pr-auto-fix.mjs --self-test && node scripts/ship-pr.mjs --self-test && node scripts/auto-pr-hook.mjs --self-test",
     "check:daemon": "node scripts/run-python.mjs --self-test && node scripts/auto-improve-daemon.mjs --self-test && node scripts/auto-improve-service.mjs --self-test && npm run check:pr-agent",
     "agent:watch": "node scripts/auto-improve-daemon.mjs --watch",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@github/copilot": "^1.0.114",
+    "@kusto/language-service-next": "^12.4.1",
     "vitepress": "^1.6.4"
   }
 }

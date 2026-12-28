@@ -13,17 +13,18 @@ let maxFreshnessLagMin  = 60.0;   // Gate D11 corpus freshness SLO
 let maxCosmosP95RU      = 120.0;  // Single-partition DiskANN+RRF RU ceiling (Gate D7)
 AppDependencies
 | where TimeGenerated >= ago(lookback)
-| where Type in ("FabricIQ", "Azure.Search", "Azure.CosmosDB", "DataPlane.Grounding")
+// Custom DependencyType values your data-plane instrumentation must set
+| where DependencyType in ("FabricIQ", "Azure.Search", "Azure.CosmosDB", "DataPlane.Grounding")
 | extend dims = todynamic(Properties)
 | extend
-    storeTarget      = coalesce(tostring(dims["ai.data.store_target"]), Type),
+    storeTarget      = coalesce(tostring(dims["ai.data.store_target"]), DependencyType),
     datasetId        = coalesce(tostring(dims["ai.data.source_id"]), "unattributed"),
     sensitivityLabel = tostring(dims["purview.sensitivity_label"]),
-    aclTrimmed       = tobool(coalesce(dims["ai.data.acl_trimmed"], "false")),
-    revocationLagMin = todouble(coalesce(dims["ai.data.revocation_lag_min"], -1)),
-    freshnessLagMin  = todouble(coalesce(dims["ai.data.freshness_lag_min"], -1)),
-    cosmosRuCharge   = todouble(coalesce(dims["cosmos.request_charge_ru"], 0)),
-    returnedDocs     = tolong(coalesce(dims["ai.data.retrieved_count"], 0)),
+    aclTrimmed       = coalesce(tobool(dims["ai.data.acl_trimmed"]), false),
+    revocationLagMin = coalesce(todouble(dims["ai.data.revocation_lag_min"]), -1.0),
+    freshnessLagMin  = coalesce(todouble(dims["ai.data.freshness_lag_min"]), -1.0),
+    cosmosRuCharge   = coalesce(todouble(dims["cosmos.request_charge_ru"]), 0.0),
+    returnedDocs     = coalesce(tolong(dims["ai.data.retrieved_count"]), 0),
     statusCode       = toint(ResultCode)
 | summarize
     TotalQueries           = count(),
