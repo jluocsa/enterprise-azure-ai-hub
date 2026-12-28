@@ -11,6 +11,7 @@ All notable playbook releases, model-wave verifications, Decision Studio tools, 
 - **All four KQL queries** (PTU cache release gate, BCP failover gate, data grounding gate, chargeback rollup) failed to compile (`coalesce` mixing `dynamic` with other types) and filtered on `Type`, which is the table name, so they matched nothing.
 - The **PTU cache gate** now reads OpenTelemetry GenAI token names (older names still work), sizes each deployment separately, supports GPT-6.2 and long-context calls, and fails on unknown models or missing data instead of passing.
 - The **BCP gate** skips agent and tool spans, which repeat their child calls' tokens. The **data grounding gate** filters on `DependencyType`.
+- The PTU gate also flags successful calls with unfamiliar operation names, and the chargeback query counts calls that are missing tokens and excludes rerank and retrieval spans.
 
 ### Added
 
