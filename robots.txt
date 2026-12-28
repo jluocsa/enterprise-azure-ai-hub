@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jluocsa.github.io/enterprise-azure-ai-hub/sitemap.xml
