@@ -164,19 +164,22 @@ If middleware injects `engagement_code: "ENG-88412"` into `Pos 1` or sets `promp
 AppDependencies
 | where TimeGenerated > ago(30d)
 | extend cd = parse_json(Properties)
-| extend input_tok = tolong(cd["gen_ai.usage.input_tokens"]), op = tostring(cd["gen_ai.operation.name"])
-| where isnotnull(input_tok)
-    and op !in ("create_agent", "invoke_agent", "invoke_workflow", "execute_tool", "embeddings")
+| extend input_tok = tolong(cd["gen_ai.usage.input_tokens"]), output_tok = tolong(cd["gen_ai.usage.output_tokens"]),
+         op = tostring(cd["gen_ai.operation.name"])
+| where op !in ("create_agent", "invoke_agent", "invoke_workflow", "execute_tool", "embeddings", "retrieval", "rerank")
+    and (isnotnull(input_tok) or isnotnull(output_tok)
+         or (Success == true and (op in ("chat", "text_completion", "generate_content")
+                                  or isnotempty(tostring(cd["gen_ai.request.model"])))))
     // Shared workspace? Add: and tostring(cd["gen_ai.provider.name"]) == "azure.ai.openai"
 | extend practice = tostring(cd["finops.practice"]), cost_center = tostring(cd["finops.cost_center"]),
          sku = tostring(cd["azure.deployment.sku"]),
          model_name = tolower(coalesce(tostring(cd["gen_ai.response.model"]), tostring(cd["gen_ai.request.model"]))),
          write_w = iff(tostring(cd["gen_ai.prompt_cache.ttl"]) == "12h", 2.5, 1.25),
          n = coalesce(tolong(ItemCount), 1),
-         no_output = isnull(tolong(cd["gen_ai.usage.output_tokens"])),
-         output_tok = coalesce(tolong(cd["gen_ai.usage.output_tokens"]), 0),
+         no_tokens = isnull(input_tok) or isnull(output_tok),
          cached_tok = coalesce(tolong(cd["gen_ai.usage.cache_read.input_tokens"]), tolong(cd["gen_ai.usage.cached_tokens"]), 0),
          write_tok = coalesce(tolong(cd["gen_ai.usage.cache_creation.input_tokens"]), tolong(cd["gen_ai.usage.cache_write_tokens"]), 0)
+| extend input_tok = coalesce(input_tok, 0), output_tok = coalesce(output_tok, 0)  // Totals use whatever was reported
 | extend ver = extract(@"gpt-([0-9]+(\.[0-9]+)?)", 1, model_name)
 | extend read_w = case(ver == "6", 0.10, ver in ("6.1", "6.2"), 0.05, real(null)),
          out_ratio = case(ver in ("5.4", "5.5", "5.6"), 6.0, ver in ("5", "5.1", "5.2", "5.3"), 8.0,
@@ -187,7 +190,7 @@ AppDependencies
          isnotnull(read_w),
              max_of(input_tok - cached_tok - write_tok, 0) + read_w * cached_tok + write_w * write_tok + 5.0 * output_tok,
          max_of(input_tok - cached_tok, 0) + out_ratio * output_tok)
-| summarize Calls = sum(n), UnknownModelCalls = sumif(n, isnull(norm_tok)), MissingOutputCalls = sumif(n, no_output),
+| summarize Calls = sum(n), UnknownModelCalls = sumif(n, isnull(norm_tok)), MissingTokenCalls = sumif(n, no_tokens),
             TotalNormM = round(sum(norm_tok * n) / 1e6, 3),
             PtuNormM = round(sumif(norm_tok * n, sku == "PTU-M") / 1e6, 3),
             SpilloverStdNormM = round(sumif(norm_tok * n, sku == "Standard") / 1e6, 3),
