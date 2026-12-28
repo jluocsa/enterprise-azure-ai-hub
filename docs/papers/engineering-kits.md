@@ -41,7 +41,7 @@ Raw download: <a :href="withBase('/kits/pcr_lint.py')" download target="_blank" 
 
 ## 2. Two-Regime PTU & Cache SLO Gate (`ptu-cache-release-gate.kql`) {#kql-release-gate}
 
-Computes deployment-wide coincident `DeployPeakNormTPM` alongside per-node, per-shard `HitRatePct`, `CachedSharePct`, `ReadWriteRatio`, and `GateStatus` across pre-GPT-6 (`5.6`) and `GPT-6 / 6.1` normalized token weights.
+Computes coincident `DeployPeakNormTPM` for each `(resource, deployment)` alongside per-node, per-shard `HitRatePct`, `CachedSharePct`, `ReadWriteRatio`, and `GateStatus` across pre-GPT-6 and `GPT-6 / 6.1 / 6.2` normalized token weights. The gate fails on unrecognized models, unidentified deployments, missing token counts, unkeyed cacheable calls, or no telemetry instead of sizing from incomplete data ([status list](/playbooks/prompt-caching/govern/13-otel-kql-gate)).
 
 Raw download: <a :href="withBase('/kits/ptu-cache-release-gate.kql')" download target="_blank" rel="noopener"><strong><code>Download ptu-cache-release-gate.kql</code></strong></a>
 
@@ -188,7 +188,7 @@ Raw download: <a :href="withBase('/kits/data_readiness_gate.py')" download targe
 
 ## 7. AI Data Grounding, Purview Label & Freshness Gate (`data-grounding-freshness-gate.kql`) {#data-kql}
 
-Audits live Microsoft Fabric IQ, Azure AI Search, and Azure Cosmos DB hybrid retrieval telemetry for missing Purview sensitivity labels (`D5`), untrimmed ACL queries (`D5`), ACL revocation lag breaches (`D6`), Cosmos DB hybrid RU spikes / `429` throttling (`D7`), Fabric F-SKU throttling (`D3`), and zero-result grounding drift (`D12`).
+Audits live Microsoft Fabric IQ, Azure AI Search, and Azure Cosmos DB hybrid retrieval telemetry for missing Purview sensitivity labels (`D5`), untrimmed ACL queries (`D5`), ACL revocation lag breaches (`D6`), Cosmos DB hybrid RU spikes / `429` throttling (`D7`), Fabric F-SKU throttling (`D3`), and zero-result grounding drift (`D12`). It reads dependencies whose `DependencyType` is `FabricIQ`, `Azure.Search`, `Azure.CosmosDB`, or `DataPlane.Grounding`, so your instrumentation must set one of those values.
 
 Raw download: <a :href="withBase('/kits/data-grounding-freshness-gate.kql')" download target="_blank" rel="noopener"><strong><code>Download data-grounding-freshness-gate.kql</code></strong></a>
 

@@ -1,5 +1,7 @@
 import DefaultTheme from 'vitepress/theme'
 import type { Theme } from 'vitepress'
+import { h } from 'vue'
+import LicenseNote from './components/LicenseNote.vue'
 import AgentEvalBuilder from './components/AgentEvalBuilder.vue'
 import ApimPolicyBuilder from './components/ApimPolicyBuilder.vue'
 import BcpResidencyAdvisor from './components/BcpResidencyAdvisor.vue'
@@ -18,6 +20,7 @@ import './custom.css'
 
 export default {
   extends: DefaultTheme,
+  Layout: () => h(DefaultTheme.Layout, null, { 'doc-after': () => h(LicenseNote) }),
   enhanceApp({ app, router }) {
     app.component('AgentEvalBuilder', AgentEvalBuilder)
     app.component('ApimPolicyBuilder', ApimPolicyBuilder)

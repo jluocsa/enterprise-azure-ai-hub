@@ -338,7 +338,14 @@ const deliveryWeeks = [
               <span class="ms-eyebrow-dot"></span>
               <span>MICROSOFT FOUNDRY &amp; AZURE AI &middot; FIELD ARCHITECTURE HUB</span>
             </div>
-            <span class="ms-eyebrow-oss">OPEN-SOURCE &middot; COMMUNITY</span>
+            <span class="ms-eyebrow-oss">
+              <span>
+                Open source &middot;
+                <a href="https://github.com/jluocsa/enterprise-azure-ai-hub/blob/main/LICENSE" target="_blank" rel="noopener">MIT code</a>
+                &middot;
+                <a href="https://github.com/jluocsa/enterprise-azure-ai-hub/blob/main/LICENSE-DOCS" target="_blank" rel="noopener">CC BY 4.0 docs</a>
+              </span>
+            </span>
           </div>
 
           <h1 class="hh-title">

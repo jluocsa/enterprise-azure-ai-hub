@@ -564,6 +564,12 @@
   color: #34d399;
 }
 
+.ms-eyebrow-oss a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .ms-eyebrow-dot {
   width: 7px;
   height: 7px;

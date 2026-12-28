@@ -160,23 +160,39 @@ If middleware injects `engagement_code: "ENG-88412"` into `Pos 1` or sets `promp
 
 ```kusto
 // Allocates Two-Regime Normalized Tokens across practice cost centers & PTU-M vs. Standard spillover legs
+// Same token attributes and model weights as ptu-cache-release-gate.kql (Chapter 13)
 AppDependencies
-| where TimeGenerated > ago(30d) and Type == "AzureOpenAI"
+| where TimeGenerated > ago(30d)
 | extend cd = parse_json(Properties)
+| extend input_tok = tolong(cd["gen_ai.usage.input_tokens"]), op = tostring(cd["gen_ai.operation.name"])
+| where isnotnull(input_tok)
+    and op !in ("create_agent", "invoke_agent", "invoke_workflow", "execute_tool", "embeddings")
+    // Shared workspace? Add: and tostring(cd["gen_ai.provider.name"]) == "azure.ai.openai"
 | extend practice = tostring(cd["finops.practice"]), cost_center = tostring(cd["finops.cost_center"]),
-         sku = tostring(cd["azure.deployment.sku"]), model_name = tostring(cd["gen_ai.request.model"]),
-         input_tok = tolong(cd["gen_ai.usage.input_tokens"]), output_tok = tolong(cd["gen_ai.usage.output_tokens"]),
-         cached_tok = tolong(coalesce(cd["gen_ai.usage.cached_tokens"], 0)),
-         write_tok = tolong(coalesce(cd["gen_ai.usage.cache_write_tokens"], 0))
-| extend uncached_tok = max_of(input_tok - cached_tok - write_tok, 0)
+         sku = tostring(cd["azure.deployment.sku"]),
+         model_name = tolower(coalesce(tostring(cd["gen_ai.response.model"]), tostring(cd["gen_ai.request.model"]))),
+         write_w = iff(tostring(cd["gen_ai.prompt_cache.ttl"]) == "12h", 2.5, 1.25),
+         n = coalesce(tolong(ItemCount), 1),
+         no_output = isnull(tolong(cd["gen_ai.usage.output_tokens"])),
+         output_tok = coalesce(tolong(cd["gen_ai.usage.output_tokens"]), 0),
+         cached_tok = coalesce(tolong(cd["gen_ai.usage.cache_read.input_tokens"]), tolong(cd["gen_ai.usage.cached_tokens"]), 0),
+         write_tok = coalesce(tolong(cd["gen_ai.usage.cache_creation.input_tokens"]), tolong(cd["gen_ai.usage.cache_write_tokens"]), 0)
+| extend ver = extract(@"gpt-([0-9]+(\.[0-9]+)?)", 1, model_name)
+| extend read_w = case(ver == "6", 0.10, ver in ("6.1", "6.2"), 0.05, real(null)),
+         out_ratio = case(ver in ("5.4", "5.5", "5.6"), 6.0, ver in ("5", "5.1", "5.2", "5.3"), 8.0,
+                          ver in ("4", "4.1") or model_name matches regex @"^o[134](-|$)", 4.0, real(null))
 | extend norm_tok = case(
-         model_name has "6.1", uncached_tok + 0.05 * cached_tok + 1.25 * write_tok + 5.0 * output_tok,
-         model_name has "gpt-6", uncached_tok + 0.10 * cached_tok + 1.25 * write_tok + 5.0 * output_tok,
-         (input_tok - cached_tok) + 6.0 * output_tok)
-| summarize Calls = count(), TotalNormM = round(sum(norm_tok) / 1e6, 3),
-            PtuNormM = round(sumif(norm_tok, sku == "PTU-M") / 1e6, 3),
-            SpilloverStdNormM = round(sumif(norm_tok, sku != "PTU-M") / 1e6, 3),
-            CachedSharePct = round(100.0 * sum(cached_tok) / max_of(sum(input_tok), 1), 1)
+         isnotnull(read_w) and input_tok > 272000,
+             2.0 * max_of(input_tok - cached_tok - write_tok, 0) + 2.0 * read_w * cached_tok + 2.0 * write_w * write_tok + 7.5 * output_tok,
+         isnotnull(read_w),
+             max_of(input_tok - cached_tok - write_tok, 0) + read_w * cached_tok + write_w * write_tok + 5.0 * output_tok,
+         max_of(input_tok - cached_tok, 0) + out_ratio * output_tok)
+| summarize Calls = sum(n), UnknownModelCalls = sumif(n, isnull(norm_tok)), MissingOutputCalls = sumif(n, no_output),
+            TotalNormM = round(sum(norm_tok * n) / 1e6, 3),
+            PtuNormM = round(sumif(norm_tok * n, sku == "PTU-M") / 1e6, 3),
+            SpilloverStdNormM = round(sumif(norm_tok * n, sku == "Standard") / 1e6, 3),
+            UnknownSkuNormM = round(sumif(norm_tok * n, sku !in ("PTU-M", "Standard")) / 1e6, 3),
+            CachedSharePct = round(100.0 * sum(cached_tok * n) / max_of(sum(input_tok * n), 1), 1)
          by practice, cost_center
 | order by TotalNormM desc
 ```
